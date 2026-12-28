@@ -19,16 +19,112 @@
 | 3 | 2026-10-22 | 架构比选 | 比较 Spring Boot + Vue 与 Servlet + JSP 两种方案 | 课程要求、部署环境、答辩讲解难度 | 两套方案对比；先做出 Spring Boot 3 + Vue 3 原型 | **未作为最终方案**：Spring Boot 3 基于 jakarta，不能跑在老师要求的 Tomcat 9；保留为对照原型，不在本仓库 |
 | 4 | 2026-10-22 | 编码 | 生成传统版（Servlet + JSP + JDBC）初版 | 与原型同一套表；分层 Servlet / Service / DAO；BCrypt；WebSocket 转人工 | 纯 Servlet 版代码 | 采纳；后续被 #6 重构 |
 | 5 | 2026-10-29 | 架构 | 老师要求「本质是 Java EE」：从 jakarta 改回 javax | 列出受影响的依赖与包名，目标 Tomcat 9 | 全部 import 改为 javax，依赖降到 Servlet 4.0 / JSP 2.3 / JSTL 1.2 | 采纳；本机原装 Tomcat 11 不能运行 javax 应用，改装 Tomcat 9.0.123 |
-| 6 | 2026-10-29 | 架构 / 编码 | 按课堂 Struts 2 内容重构控制层 | 对照课堂示例 00–04（OGNL、参数接收三种方式、类型转换、校验）；不能用 Struts 7 | Servlet 全部改为 Action；自定义 AuthInterceptor、DateConverter、校验 XML、ModelDriven、List 批量绑定 | 采纳 Struts 6.12.0；关闭动态方法调用 `action!method`，使用通配符 + allowed-methods 白名单 |
+| 6 | 2026-10-29 | 架构 / 编码 | 按课堂 Struts 2 内容重构控制层 | 对照课堂示例 00–04（OGNL、参数接收三种方式、类型转换、校验）；不能用 Struts 7 | 16 个 Servlet + 登录 Filter 改为 17 个 Action（另有 BaseAction、JsonAction 两个基类）+ `struts.xml` + 自定义拦截器；详见下文「#6 重构详情」 | 采纳 Struts 6.12.0；本人决定关闭动态方法调用 `action!method`，改用通配符 + allowed-methods 白名单 |
 | 7 | 2026-11-03 | 部署 | GitHub 上传 + Ubuntu 虚拟机可运行 | 一键部署脚本，国内网络 | `deploy/install-ubuntu.sh`、阿里云 Maven 镜像配置 | 采纳；虚拟机 clone 速度极慢，排查后改用 HTTP/1.1 + sparse checkout 拉取 |
 | 8 | 2026-12-01 | 编码 / 规则 | 补业务规则与安全 | 工单状态流转、越权检查、输入校验、LIKE 转义；数据库密码不进仓库 | `TicketServiceImpl.checkTransition`、`checkAgentOwns`、`BaseDao` LIKE 转义、`CS_DB_*` 环境变量、`health.jsp`、`verify.sh` | 采纳；JDK 从 17 降为 11 以符合课程基线 |
 | 9 | 2026-12-01 | 部署 | Docker 部署方式 | Dockerfile + compose | `Dockerfile`、`docker-compose.yml` | 采纳但**未在本机实际运行验证**，README 中已注明 |
 | 10 | 2026-12-01 | 测试 | 自动化测试脚本 | 覆盖三种角色主流程、Struts 专项、WebSocket | `test-scripts/e2e_test.py`、`ui_test.py` | 采纳；用例集文档见 `docs/测试/` |
 | 11 | 2026-12-02 ~ 03 | 部署 | 配对部署问题排查 | 搭档部署时 8080 占用、环境变量不生效 | DEPLOY.md 9.1、9.10 补充 | 采纳搭档反馈后由 AI 整理成文 |
 | 12 | 2026-12-28 | 文档 | 按课程设计仓库规范整理 | 读取老师发的设计方案 / 考核要点，要求生成需求、架构（含 ADR）、数据库、接口、测试用例文档，并按 DAO 查询补索引 | `docs/需求`、`docs/设计`、`docs/测试`、`db/init.sql` 索引、本文件 | 采纳为初稿；需求取舍与 ADR 的理由需本人复核并在答辩中能讲清 |
+| 13 | 2026-12-28 | 评审整改 | 按老师第 1 轮评语逐条修改 | 把评语原文逐条给 AI，要求先核对仓库现状再改，评语与实际不符的地方说明理由；所有改动要有测试或实测数据 | 需求 UC01–UC15 流程图与量化指标、架构彩色数据流图与选型对比、接口版本方案与工单接口、ENUM + FULLTEXT + 迁移脚本、JUnit + JaCoCo、校验专项用例、性能测试脚本、提交信息钩子与 hotfix 流程 | 采纳；工单状态没有按评语示例改成 open/processing/closed 三态，保留四态（理由见数据库设计说明书 3.2）；AI 第一版全文检索用 NATURAL LANGUAGE MODE，被 e2e 测出误命中，改为 BOOLEAN MODE（见下文验证记录 V-07） |
+
+## #6 重构详情：Servlet → Struts 2
+
+改动范围（2026-10-29，纯 Servlet 版保留在本地备份，Struts 版随首次提交 30fc549 入库）：
+
+| 改动点 | 重构前（Servlet 版） | 重构后（Struts 2 版） | 对应课堂示例 |
+| --- | --- | --- | --- |
+| 路由 | 16 个 `@WebServlet(urlPatterns=…)` 分散在各类上 | `struts.xml` 按角色分 5 个 package（`/`、`/user`、`/ticket`、`/agent`、`/admin`）+ 3 个 JSON package，`*.action` 扩展名 | 00_struts 入门 |
+| 参数接收 | `req.getParameter("username")` 手工取值、手工转类型 | 三种方式都用到：Action 属性（`LoginAction`）、域模型 `user.xxx`（`RegisterAction`）、`ModelDriven<Ticket>`（`TicketCreateAction`）；批量 `List<KbArticle>`（`AdminKbBatchAction`） | 01_strutsParams |
+| 登录与权限 | `LoginFilter` 用 `path.startsWith("/admin/")` 判断角色 | `AuthInterceptor` + 拦截器栈 `loginStack / userStack / agentStack / adminStack`，角色写在 `struts.xml` 参数里 | 拦截器 |
+| 类型转换 | 手写 `LocalDate.parse` + try/catch | 全局 `DateConverter`（`struts-conversion.properties`），失败消息 `invalid.fieldvalue.*` | 02 类型转换 |
+| 输入校验 | 在 Servlet 里 if/else 判断 | `RegisterAction-validation.xml`（requiredstring / regex / stringlength）+ `validate()`、`validateExecute()` | 03 校验 |
+| 页面跳转 | `req.getRequestDispatcher(...).forward` / `resp.sendRedirect` | `<result>`、`type="redirect"` + OGNL `${target}`、`redirectAction`（PRG） | 04 结果类型 |
+| 页面取值 | `request.setAttribute` + EL | 值栈 + Struts 标签 `<s:textfield>`、`<s:fielderror>`、`<s:iterator>`、`<s:url>`、`#parameters`、`#session` | OGNL |
+| JSON 接口 | `JsonUtil.write(resp, …)` | `JsonAction` 基类 + `struts2-json-plugin`，返回结构 `{code,msg,data}` 不变 | — |
+| 安全 | — | 关闭 DMI（`struts.enable.DynamicMethodInvocation=false`），通配符 Action 配 `<allowed-methods>` 白名单 | — |
+| 不变的部分 | Service、DAO、entity、websocket、JSP 页面结构全部沿用，只改了控制层与 JSP 取值方式 | | |
+
+代码示例（登录）：
+
+重构前 `LoginServlet.doPost`：
+
+```java
+@WebServlet(name = "loginServlet", urlPatterns = "/login")
+public class LoginServlet extends BaseServlet {
+    @Override
+    protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
+        String username = WebUtil.str(req, "username");
+        String password = req.getParameter("password");
+        try {
+            SysUser u = ServiceFactory.USER.login(username, password);
+            HttpSession old = req.getSession(false);
+            if (old != null) old.invalidate();
+            req.getSession(true).setAttribute(WebUtil.LOGIN_USER, u);
+            redirect(req, resp, WebUtil.homeOf(u.getRole()));
+        } catch (BizException e) {
+            req.setAttribute("error", e.getMessage());
+            render(req, resp, "login");
+        }
+    }
+}
+```
+
+重构后 `LoginAction.execute()` + `struts.xml`：
+
+```java
+public class LoginAction extends BaseAction {
+    private String username;   // params 拦截器调用 setter 自动注入
+    private String password;
+    private String target;     // <result type="redirect">${target}</result> 通过 OGNL 读取
+
+    @Override
+    public String execute() {
+        try {
+            SysUser u = ServiceFactory.USER.login(trim(username), password);
+            if (session instanceof SessionMap) ((SessionMap) session).invalidate(); // 防会话固定
+            session.put(WebUtil.LOGIN_USER, u);
+            target = WebUtil.homeOf(u.getRole());
+            return SUCCESS;
+        } catch (BizException e) {
+            addActionError(e.getMessage());   // 页面用 <s:actionerror/> 显示
+            return INPUT;
+        }
+    }
+}
+```
+
+```xml
+<action name="login" class="com.kmu.cs.action.LoginAction">
+    <result name="input">/WEB-INF/jsp/login.jsp</result>
+    <result name="success" type="redirect">${target}</result>
+</action>
+```
+
+本人在重构中的取舍：没有引入 Spring 做依赖注入（课程未讲，用 `ServiceFactory` 单例代替）；Struts 7 是 jakarta 命名空间，不符合 Tomcat 9 基线，选 6.12.0。
+
+## AI 生成代码的验证记录
+
+原则：AI 生成的代码不直接算完成，必须经过下表的某种验证；验证中发现的问题记录在「发现的问题」一列。
+
+| # | 验证对象（AI_LOG 编号） | 验证方式 | 结果 | 发现的问题与处理 |
+| --- | --- | --- | --- | --- |
+| V-01 | 全部业务代码（#4、#6、#8） | 端到端测试 `test-scripts/e2e_test.py`：HTTP + WebSocket，覆盖三种角色主流程与异常流程、Struts 教学点、校验专项 | 2026-12-28：**146 / 146 通过**（MySQL 8.0.40 + Tomcat 9.0.98） | — |
+| V-02 | 全部业务代码 | **JaCoCo 覆盖率**：Tomcat 挂 `jacocoagent` 跑 e2e，再合并单元测试 | 行覆盖率 **89.9 %**（1754 / 1951），分支 **66.5 %**，方法 **93.4 %**；明细见 `docs/测试/测试用例集.md` 8.1 | `LlmClient` 只有 32.4 %（测试环境无大模型 key），分支覆盖偏低，第二轮补异常分支单元测试 |
+| V-03 | 业务规则（#8） | JUnit 5 单元测试 `src/test/java`，`mvn test` | 5 个类、21 个用例全部通过 | — |
+| V-04 | 性能（#8 连接池、索引） | `test-scripts/perf_test.py`，1 / 50 / 100 并发 | 50 并发 P95 ≤ 0.6 s、错误率 0；明细见需求 6.1 | 100 并发时「我的工单」P95 3.0 s，记为已知瓶颈（连接池 20） |
+| V-05 | 部署脚本（#7、#11） | 搭档在另一台电脑按 DEPLOY.md 独立部署 | 2026-12-03 成功 | 8080 端口占用、环境变量不生效两个问题，已写入 DEPLOY.md 9.1、9.10 |
+| V-06 | Docker 部署（#9） | — | **未验证**，README 已注明 | 第三轮前在本机实测 |
+| V-07 | 知识库全文检索（#13） | e2e「批量参数：两条问答都已入库」用例 | AI 第一版用 `NATURAL LANGUAGE MODE`，该用例失败：搜索「批量1234」误命中含「12」「24」的其他问答 | 改为 `BOOLEAN MODE` + 每个词 `+` 必须包含，重跑通过；新增 `ArticleSearchQueryTest` |
+| V-08 | 数据库迁移脚本（#13） | 用 V1 版 `init.sql` 建库 → 执行 V2、V3 → 与最新 `init.sql` 逐表比对 `SHOW CREATE TABLE` | 7 张表结构完全一致 | — |
+| V-09 | 文档中的流程图（#12、#13） | 用 mermaid-cli 逐个渲染，确认没有语法错误 | 需求 17 个图、架构 2 个图全部渲染成功 | — |
+| V-10 | 需求文档与代码一致性（#12、#13） | 对照 `BizException` 提示文字与 Service 代码逐条核对用例描述 | — | UC10 初稿写成「建单后为待处理」，实际代码为「处理中」并多一条 AI 记录，已在提交 112e7e5 修正 |
+| V-11 | 性能测试脚本本身（#13） | 第一次运行出现 5 % 登录失败，排查日志 | — | 原因是脚本用了初始化数据里被禁用的 user04 和被 e2e 禁用过的账号，属于脚本问题不是系统问题；脚本改为只用启用账号，并在每次压测前重建数据库 |
 
 ## 未采纳的 AI 建议汇总
 
 1. 以 Spring Boot 3 + Vue 3 作为最终方案（不符合 javax / Tomcat 9 要求）。
 2. 使用 Struts 7（jakarta 命名空间）。
 3. 只依赖大模型回答（离线无法演示、答案不可控），改为知识库优先、大模型可选。
+4. 按评语示例把工单状态改为 `ENUM('open','processing','closed')` 三态：会丢掉「已解决待用户确认」，改变 UC06 / UC11 的业务流程，改为保留四态的 ENUM。
+5. 全文检索使用 `NATURAL LANGUAGE MODE`：中文 ngram 下召回过宽，测试发现误命中，改用 `BOOLEAN MODE`。
