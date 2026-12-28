@@ -12,6 +12,28 @@ public class ArticleDaoImpl extends BaseDao implements ArticleDao {
 
     private static final String SELECT = "SELECT a.*, c.name AS category_name FROM kb_article a LEFT JOIN kb_category c ON a.category_id = c.id ";
 
+    /** 关键字达到 ngram_token_size（默认 2）才走全文索引 */
+    static final int FULLTEXT_MIN_LEN = 2;
+
+    /**
+     * 用户输入 → 全文检索 BOOLEAN MODE 表达式。
+     * 先去掉 + - > < ( ) ~ * " @ 等布尔运算符（防止用户输入改变查询语义），按空格拆词，每个词加 + 表示「必须包含」。
+     * ngram 分词下每个词按短语匹配，结果与 LIKE '%词%' 一致，但走索引并能按相关度排序。
+     * 任一词不足 2 个字时返回 null，调用方退回 LIKE。
+     */
+    static String toBooleanQuery(String keyword) {
+        if (keyword == null) return null;
+        String cleaned = keyword.replaceAll("[+\\-><()~*\"@]", " ").trim();
+        if (cleaned.isEmpty()) return null;
+        StringBuilder b = new StringBuilder();
+        for (String w : cleaned.split("\\s+")) {
+            if (w.length() < FULLTEXT_MIN_LEN) return null;
+            if (b.length() > 0) b.append(' ');
+            b.append('+').append(w);
+        }
+        return b.toString();
+    }
+
     private static final RowMapper<KbArticle> MAPPER = rs -> {
         KbArticle a = new KbArticle();
         a.setId(rs.getLong("id"));
@@ -35,15 +57,29 @@ public class ArticleDaoImpl extends BaseDao implements ArticleDao {
             sql.append(" AND a.category_id = ?");
             args.add(categoryId);
         }
-        if (keyword != null && !keyword.isBlank()) {
+        String k = keyword == null ? "" : keyword.trim();
+        String boolQuery = toBooleanQuery(k);
+        boolean fullText = boolQuery != null;
+        if (fullText) {
+            // 全文索引 ft_article_qa(question, answer)，ngram 分词；keywords 同义词列仍用 LIKE 兜底
+            sql.append(" AND (MATCH(a.question, a.answer) AGAINST (? IN BOOLEAN MODE) OR a.keywords LIKE ?)");
+            args.add(boolQuery);
+            args.add(like(k));
+        } else if (!k.isEmpty()) {
+            // 单个字低于 ngram_token_size(2)，全文索引查不到，退回 LIKE
             sql.append(" AND (a.question LIKE ? OR a.keywords LIKE ? OR a.answer LIKE ?)");
-            String k = like(keyword);
-            args.add(k);
-            args.add(k);
-            args.add(k);
+            String l = like(k);
+            args.add(l);
+            args.add(l);
+            args.add(l);
         }
         if (onlyEnabled) sql.append(" AND a.status = 1");
-        sql.append(" ORDER BY a.hit_count DESC, a.id");
+        if (fullText) {
+            sql.append(" ORDER BY MATCH(a.question, a.answer) AGAINST (? IN BOOLEAN MODE) DESC, a.hit_count DESC, a.id");
+            args.add(boolQuery);
+        } else {
+            sql.append(" ORDER BY a.hit_count DESC, a.id");
+        }
         return query(sql.toString(), MAPPER, args.toArray());
     }
 
