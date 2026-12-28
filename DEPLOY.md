@@ -167,7 +167,7 @@ dir target\cs.war
 
 **3）建库建账号、导入数据**：SQL 与第 3 节相同。MySQL 不在 3306 时加 `-P 端口`：
 ```bat
-mysql -uroot -p -P 3306 --default-character-set=utf8mb4 < sql\init.sql
+mysql -uroot -p -P 3306 --default-character-set=utf8mb4 < db\init.sql
 mysql -ucs -p -P 3306 cs_db -e "SELECT COUNT(*) FROM sys_user;"
 ```
 期望：最后一条输出 `10`。

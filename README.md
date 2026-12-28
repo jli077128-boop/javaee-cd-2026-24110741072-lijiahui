@@ -112,7 +112,7 @@
 ### 2. 建库：执行 `db/init.sql`
 脚本会 `CREATE DATABASE cs_db`、建 7 张表并插入演示数据（Navicat / IDEA Database / 命令行任选）：
 ```bat
-mysql -uroot -p --default-character-set=utf8mb4 < sql\init.sql
+mysql -uroot -p --default-character-set=utf8mb4 < db\init.sql
 ```
 
 ### 3. 配置数据库连接（推荐环境变量 `CS_DB_URL` / `CS_DB_USER` / `CS_DB_PASSWORD`，优先级高于下面的文件）
