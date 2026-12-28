@@ -290,6 +290,11 @@ location = /cs/health.jsp {
 
 （这一条来自搭档配对部署时的反馈。）
 
+### 9.11 执行 init.sql 报 `ngram` 或 `Data truncated` 错误
+
+- 报错位置在 `WITH PARSER ngram` 附近：数据库不是 MySQL 5.7.6+ / 8.x（例如 MariaDB 或很旧的 MySQL）。`init.sql` 从 V3 起给知识库建了中文全文索引，需要 MySQL 8（课程基线）。用 `SELECT VERSION();` 确认版本后改装 MySQL 8。
+- 旧库升级：不要删库，按 `db/migration/CHANGELOG.md` 顺序执行 `V2`、`V3` 脚本；`V3` 开头的 `SELECT` 如果查出数据，说明工单表里有不在枚举内的状态值，先改正再执行 `ALTER`。
+
 ## 10. 停止与更新
 
 ```bash
