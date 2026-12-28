@@ -27,7 +27,8 @@ CREATE TABLE sys_user (
   role         VARCHAR(10)  NOT NULL DEFAULT 'USER' COMMENT 'USER / AGENT / ADMIN',
   status       TINYINT      NOT NULL DEFAULT 1 COMMENT '1 正常 0 禁用',
   online       TINYINT      NOT NULL DEFAULT 0 COMMENT '1 在线 0 离线（客服用）',
-  create_time  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP
+  create_time  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_user_role (role, online)
 ) COMMENT '用户表';
 
 -- 2. 知识库分类
@@ -50,7 +51,9 @@ CREATE TABLE kb_article (
   hit_count   INT          NOT NULL DEFAULT 0 COMMENT '命中次数',
   status      TINYINT      NOT NULL DEFAULT 1 COMMENT '1 启用 0 停用',
   create_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  update_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP
+  update_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_article_category (category_id, status),
+  KEY idx_article_hit (status, hit_count)
 ) COMMENT '知识库问答';
 
 -- 4. 会话
@@ -64,7 +67,10 @@ CREATE TABLE chat_session (
   ai_solved  TINYINT     NOT NULL DEFAULT 1 COMMENT '1 AI 独立解决 0 转了人工或工单',
   rating     TINYINT     DEFAULT NULL COMMENT '满意度 1-5',
   start_time DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  end_time   DATETIME    DEFAULT NULL
+  end_time   DATETIME    DEFAULT NULL,
+  KEY idx_session_user (user_id, start_time),
+  KEY idx_session_status (status, mode),
+  KEY idx_session_start (start_time)
 ) COMMENT '会话';
 
 -- 5. 聊天消息
@@ -74,7 +80,8 @@ CREATE TABLE chat_message (
   sender_type VARCHAR(10) NOT NULL COMMENT 'USER / AI / AGENT',
   sender_id   BIGINT      DEFAULT NULL,
   content     TEXT        NOT NULL,
-  create_time DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP
+  create_time DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_msg_session (session_id, id)
 ) COMMENT '聊天消息';
 
 -- 6. 工单
@@ -92,7 +99,10 @@ CREATE TABLE ticket (
   ai_summary  VARCHAR(255) DEFAULT NULL COMMENT 'AI 摘要',
   ai_tags     VARCHAR(100) DEFAULT NULL COMMENT 'AI 标签，逗号分隔',
   create_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  update_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP
+  update_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_ticket_user (user_id, create_time),
+  KEY idx_ticket_assignee (assignee_id, status),
+  KEY idx_ticket_status (status)
 ) COMMENT '工单';
 
 -- 7. 工单处理记录（时间线）
@@ -103,7 +113,8 @@ CREATE TABLE ticket_record (
   operator_name VARCHAR(32) DEFAULT NULL COMMENT '操作人显示名',
   action        VARCHAR(12) NOT NULL COMMENT 'CREATE / AI / ASSIGN / PROCESS / RESOLVE / CLOSE',
   content       VARCHAR(255),
-  create_time   DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP
+  create_time   DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_record_ticket (ticket_id, create_time)
 ) COMMENT '工单处理记录';
 
 -- ================== 演示数据 ==================
