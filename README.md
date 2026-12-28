@@ -3,16 +3,6 @@
 > 课题 39A · 作者：李嘉辉（昆明学院 软件工程，学号 24110741072）· 课程：Java EE 程序设计
 > 部署文档：**[DEPLOY.md](DEPLOY.md)**（从零部署、验证脚本、故障排查）
 
-## 📂 课程作业提交
-
-实验一至八的**实验报告与源代码**统一放在 **[作业提交/](作业提交/)** 文件夹：
-
-- `作业提交/实验报告/`：实验一～实验八报告（Word，命名为 `实验X_李嘉辉_24110741072.docx`）
-- `作业提交/源代码/`：实验一～实验三的独立项目（`实验一_lab1`、`实验二_lab2`、`实验三_lab3`）
-- 实验四～实验八的代码即本仓库根目录的个人项目 cs-jsp
-
-目录与说明见 [作业提交/README.md](作业提交/README.md)。
-
 ## 项目简介
 
 “智服 AI”是一个面向电商/平台售后场景的**智能客服 + 工单系统**：用户先和 AI 客服对话（知识库匹配或可选的大模型），解决不了时**转人工**（WebSocket 实时聊天）或**提交工单**；客服在工作台接入会话、处理工单；管理员维护知识库、分配工单、查看数据看板。
@@ -47,7 +37,7 @@
 ## 本地开发启动（5 步）
 
 1. 安装 JDK 11、Maven 3.8+、MySQL 8、**Tomcat 9**；
-2. 建库：`mysql -uroot -p --default-character-set=utf8mb4 < sql/init.sql`；
+2. 建库：`mysql -uroot -p --default-character-set=utf8mb4 < db/init.sql`；
 3. 配置数据库：设置环境变量 `CS_DB_URL`、`CS_DB_USER`、`CS_DB_PASSWORD`（或参考 `src/main/resources/dbcpconfig.properties.example` 在本地填写 `dbcpconfig.properties`，**不要提交密码**）；
 4. IDEA 中配置 Tomcat 9 Local，部署 `cs-jsp:war exploded`，Application context 填 `/cs`（或 `mvn clean package` 后把 `target/cs.war` 放进 `webapps/`）；
 5. 打开 <http://localhost:8080/cs/>，演示账号 `admin` / `agent01` / `user01`，密码 `123456`；健康检查 <http://localhost:8080/cs/health.jsp>。
@@ -59,10 +49,10 @@
 > 课程实验六~八要求：本项目由搭档按 DEPLOY.md 独立部署。
 
 - 本项目已由 **刘志翎**（GitHub [gushi396](https://github.com/gushi396)，学号 24110741114）于 **2026-12-03** 在 **Windows 11 + Eclipse Temurin JDK 11.0.33.1 + Maven 3.9.16 + Tomcat 9.0.124 + MySQL 8.0.46（3306）** 中按 DEPLOY.md 第 8A 节（Windows 手动）独立部署，结果：**成功**。
-- 验证：`mvn -B clean package` BUILD SUCCESS；`sql/init.sql` 建出 7 张表、10 个用户；`/cs/health.jsp` 返回 `status=UP`、`servletApi=4.0`；`user01 / 123456` 登录进入帮助中心。
+- 验证：`mvn -B clean package` BUILD SUCCESS；`db/init.sql` 建出 7 张表、10 个用户；`/cs/health.jsp` 返回 `status=UP`、`servletApi=4.0`；`user01 / 123456` 登录进入帮助中心。
 - 部署中遇到的问题：① 8080 已被搭档自己的项目占用（DEPLOY.md 9.1），处理为在同一个 Tomcat 中追加 `/cs` 上下文；② 仓库 `dbcpconfig.properties` 密码为空，未注入 `CS_DB_*` 时 health 为 DOWN（9.2），因复用已运行的 Tomcat 无法追加环境变量，改用本地 properties 回退后恢复 UP。
 - 部署记录：搭档实验六报告（[class-score-system/reports](https://github.com/gushi396/class-score-system/tree/main/reports) 中的 `24110741114刘志翎JavaEE实验6.docx`）。
-- 证据截图：[health.jsp UP](docs/pair-deploy/partner-health-up.png) · [user01 登录后首页](docs/pair-deploy/partner-user01-login.png)
+- 证据截图：[health.jsp UP](docs/测试/配对部署/partner-health-up.png) · [user01 登录后首页](docs/测试/配对部署/partner-user01-login.png)
 - 搭档反馈：DEPLOY.md 可复现性评分 5/5；建议补充“同一 Tomcat 追加第二个上下文”的并存部署方式，并说明“复用已运行的 Tomcat 时环境变量不会生效”；health.jsp 在公网部署时应限制访问。前两条已补进 DEPLOY.md 9.1，第三条见 DEPLOY.md 9.10。
 
 我部署搭档项目的记录：搭档项目 <https://github.com/gushi396/class-score-system>（HEAD 46adfb0），在 Windows 11 + JDK 11.0.33 + Tomcat 9.0.123 + MySQL 8.4.13 上从 `git clone` 按其 DEPLOY.md 部署：打包、部署、curl 验证通过；演示账号登录失败的原因与文档建议已提交 [Issue #1](https://github.com/gushi396/class-score-system/issues/1)（详见实验六报告）。搭档已在 4e50eb3 / b1103e7 中恢复 `BCrypt.checkpw`。
@@ -119,7 +109,7 @@
 2. **MySQL 8**：确保服务已启动（`services.msc` → `MySQL80` 正在运行）。
 3. **Tomcat 9**：<https://tomcat.apache.org/download-90.cgi> 下载 Core 的 `64-bit Windows zip`，解压到没有中文和空格的目录，例如 `D:\dev\apache-tomcat-9.0.x`。
 
-### 2. 建库：执行 `sql/init.sql`
+### 2. 建库：执行 `db/init.sql`
 脚本会 `CREATE DATABASE cs_db`、建 7 张表并插入演示数据（Navicat / IDEA Database / 命令行任选）：
 ```bat
 mysql -uroot -p --default-character-set=utf8mb4 < sql\init.sql
@@ -166,7 +156,7 @@ cd cs-jsp
 sudo bash deploy/install-ubuntu.sh
 ```
 
-脚本会自动：安装 OpenJDK 11、Maven、MySQL 8 → 创建数据库账号 `cs`（密码可用 `CS_DB_PASSWORD` 环境变量指定，默认 123456） 并导入 `sql/init.sql` → 下载 Tomcat 9 到 `/opt/tomcat9` 并注册成 `tomcat9` 系统服务 → 用阿里云镜像 `mvn package` → 部署为 `/cs` 并启动。
+脚本会自动：安装 OpenJDK 11、Maven、MySQL 8 → 创建数据库账号 `cs`（密码可用 `CS_DB_PASSWORD` 环境变量指定，默认 123456） 并导入 `db/init.sql` → 下载 Tomcat 9 到 `/opt/tomcat9` 并注册成 `tomcat9` 系统服务 → 用阿里云镜像 `mvn package` → 部署为 `/cs` 并启动。
 
 - 结束时会打印访问地址，例如 `http://192.168.x.x:8080/cs/`，在虚拟机里或宿主机浏览器都能打开（VMware 用 NAT 或桥接网络均可）。
 - 改了代码后：`git pull && sudo bash deploy/install-ubuntu.sh` 重新部署（数据保留）；加 `--reset-db` 会重置为演示数据。
@@ -205,7 +195,7 @@ CREATE USER IF NOT EXISTS 'cs'@'localhost' IDENTIFIED BY '换成你的密码';
 GRANT ALL PRIVILEGES ON cs_db.* TO 'cs'@'localhost';
 FLUSH PRIVILEGES;
 SQL
-sudo mysql --default-character-set=utf8mb4 < sql/init.sql            # 会重建 cs_db 中的 7 张表
+sudo mysql --default-character-set=utf8mb4 < db/init.sql            # 会重建 cs_db 中的 7 张表
 mysql -ucs -p cs_db -e "SHOW TABLES; SELECT COUNT(*) FROM sys_user;"   # 7 张表、10 个用户
 ```
 
@@ -285,7 +275,7 @@ cs-jsp/
 ├── DEPLOY.md                       从零部署指南 + 故障分支
 ├── Dockerfile / docker-compose.yml tomcat:9.0-jdk11 + mysql:8.4
 ├── deploy/                         install-ubuntu.sh（一键部署）、verify.sh（部署后验证）、maven-settings.xml（阿里云镜像）
-├── sql/init.sql                    建库建表 + 演示数据
+├── db/init.sql                    建库建表 + 演示数据
 ├── src/main/java/com/kmu/cs/
 │   ├── action/                     Struts Action（extends ActionSupport）
 │   │   ├── BaseAction / JsonAction           公共父类（SessionAware、flash 提示）/ json 接口父类

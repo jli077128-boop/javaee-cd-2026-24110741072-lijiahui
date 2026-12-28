@@ -65,7 +65,7 @@ FLUSH PRIVILEGES;
 SQL
 
 # 2) 导入表结构 + 演示数据（会 DROP 掉 cs_db 里同名的 7 张表再重建）
-mysql -uroot -p --default-character-set=utf8mb4 < sql/init.sql
+mysql -uroot -p --default-character-set=utf8mb4 < db/init.sql
 
 # 3) 检查：应有 7 张表、10 个用户
 mysql -ucs -p cs_db -e "SHOW TABLES; SELECT COUNT(*) FROM sys_user;"
@@ -133,7 +133,7 @@ bash deploy/verify.sh http://localhost:8080/cs
 ```bash
 git clone https://github.com/jli077128-boop/cs-jsp.git && cd cs-jsp
 printf 'MYSQL_ROOT_PASSWORD=换一个\nCS_DB_PASSWORD=换一个\n' > .env
-docker compose up -d --build        # db: mysql:8.4（首次自动执行 sql/init.sql）；app: tomcat:9.0-jdk11
+docker compose up -d --build        # db: mysql:8.4（首次自动执行 db/init.sql）；app: tomcat:9.0-jdk11
 docker compose logs -f app          # 看到 Server startup in ... 即可
 bash deploy/verify.sh http://localhost:8080/cs
 ```
@@ -225,7 +225,7 @@ set "CATALINA_HOME=D:\apache-tomcat-9.0.123"
 1. MySQL 是否启动：`systemctl status mysql`、`mysql -ucs -p -h127.0.0.1 cs_db -e "select 1"`；
 2. `catalina.out` 中“数据库配置来源”一行：是否显示 `覆盖(CS_DB_URL, CS_DB_USER, CS_DB_PASSWORD)`，没有说明 `setenv.sh` 没生效（文件名、路径、是否 `export`）；
 3. `Access denied` → 账号密码或授权主机不对（`'cs'@'localhost'` 与 `'cs'@'127.0.0.1'` 是两个账号）；
-4. `Unknown database` → 没执行 `sql/init.sql`；
+4. `Unknown database` → 没执行 `db/init.sql`；
 5. `Public Key Retrieval is not allowed` → URL 缺 `allowPublicKeyRetrieval=true`。
 改完环境变量必须**重启 Tomcat**（Linux：`shutdown.sh && startup.sh`；Windows：见 8A 第 7 步）。Windows 上检查的是 `bin\setenv.bat` 是否每行都是 `set "名=值"`。
 

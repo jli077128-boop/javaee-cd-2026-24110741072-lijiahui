@@ -53,8 +53,8 @@ SQL
 
 TABLES=$(mysql -uroot -N -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='${DB_NAME}'")
 if [[ "$TABLES" == "0" || $RESET_DB -eq 1 ]]; then
-  step "3/6 导入 sql/init.sql（演示数据）"
-  mysql -uroot --default-character-set=utf8mb4 < sql/init.sql
+  step "3/6 导入 db/init.sql（演示数据）"
+  mysql -uroot --default-character-set=utf8mb4 < db/init.sql
 else
   step "3/6 数据库已存在（${TABLES} 张表），跳过导入。需要重置请加 --reset-db"
 fi
