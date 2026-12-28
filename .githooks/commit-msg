@@ -1,0 +1,21 @@
+#!/bin/sh
+# 提交信息格式检查：类型(范围): 说明    启用方法：git config core.hooksPath .githooks
+msg_file="$1"
+first_line=$(head -n 1 "$msg_file")
+# 合并提交、回滚提交由 Git 自动生成，放行
+case "$first_line" in
+  Merge*|Revert*) exit 0 ;;
+esac
+if echo "$first_line" | grep -Eq '^(feat|fix|hotfix|docs|refactor|test|perf|style|build|ci|chore)(\([^)]+\))?: .{4,}'; then
+  desc=$(echo "$first_line" | sed -E 's/^[a-z]+(\([^)]*\))?: *//')
+  # 说明不能只写「修改bug」「更新」这类看不出改了什么的词
+  if echo "$desc" | grep -Eiq '^(修改|修复|更新|提交|改)? *(bug|代码|文件|一下)?$|^(update|fix|modify|commit|wip|test)s?$'; then
+    echo "提交说明太笼统：$desc —— 请写清楚改了什么，例如「修复已关闭工单仍可分配的问题」" >&2
+    exit 1
+  fi
+  exit 0
+fi
+echo "提交信息不符合规范：$first_line" >&2
+echo "格式：类型(范围): 说明，例如  fix(ticket): 已关闭工单不能再分配" >&2
+echo "类型：feat fix hotfix docs refactor test perf style build ci chore" >&2
+exit 1
