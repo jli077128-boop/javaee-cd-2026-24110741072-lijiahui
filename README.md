@@ -20,18 +20,75 @@
 | [docs/需求/](docs/需求/) | [需求规格说明书](docs/需求/需求规格说明书.md)（边界、角色、用例、功能与非功能需求、验收标准） |
 | [docs/设计/](docs/设计/) | [架构设计说明书](docs/设计/架构设计说明书.md)（分层图、模块、部署图、ADR）· [数据库设计说明书](docs/设计/数据库设计说明书.md) · [接口清单](docs/设计/接口清单.md) |
 | [docs/测试/](docs/测试/) | [测试用例集](docs/测试/测试用例集.md)、配对部署证据 |
-| [db/](db/) | `init.sql`：建库、建表、索引与演示数据（一键执行） |
-| [src/](src/) | 工程源码，按 Action → Service → DAO 分层 |
+| [db/](db/) | `init.sql`：建库、建表、索引与演示数据（一键执行，始终为最新版本）；[`migration/`](db/migration/CHANGELOG.md)：表结构变更日志与 `V*.sql` 升级脚本 |
+| [src/](src/) | `main/`：工程源码，按 Action → Service → DAO 分层；`test/`：JUnit 5 单元测试（`mvn test`，JaCoCo 覆盖率报告在 `target/site/jacoco/`） |
 | [AI_LOG.md](AI_LOG.md) | AI 协作记录 |
 | `deploy/`、`Dockerfile`、`docker-compose.yml` | Ubuntu 一键部署脚本、Docker 部署 |
-| `test-scripts/` | 自动化测试脚本（HTTP + WebSocket、浏览器） |
+| `test-scripts/` | 自动化测试脚本：`e2e_test.py`（HTTP + WebSocket）、`ui_test.py`（浏览器）、`perf_test.py`（并发性能） |
+| `.githooks/` | `commit-msg` 提交信息格式检查钩子 |
 | `screenshots/` | 系统运行截图 |
 
 ### 分支与提交规范
 
-- `main`：可运行主干；`dev`：集成分支；`feature/功能名`：功能分支，经 Pull Request 合入 `dev`，节点验收后合入 `main`。
-- 提交信息格式：`类型(范围): 说明`，类型为 feat / fix / refactor / docs / test / chore。
-- 里程碑标签：`v0.1` 需求冻结、`v0.2` 架构评审、`v0.5` 中期、`v1.0` 答辩。
+#### 分支
+
+| 分支 | 用途 | 从哪里拉出 | 合并到 |
+| --- | --- | --- | --- |
+| `main` | 可运行主干，每个节点版本在这里打标签 | — | — |
+| `dev` | 日常集成分支 | `main` | 节点验收后经 PR 合入 `main` |
+| `feature/功能名` | 新功能、评语整改（如 `feature/review-r1`） | `dev` | 经 Pull Request 合入 `dev` |
+| `hotfix/问题名` | 紧急修复：`main` 上已发布版本出现影响演示或答辩的缺陷 | `main` | 同时合入 `main` 和 `dev` |
+
+#### 紧急修复（hotfix）流程
+
+适用场景：已经打了标签的版本（例如老师正在评阅的 `v0.5`）出现登录失败、页面 500、数据错误等阻断问题，而 `dev` 上还有未完成的功能不能一起发布。
+
+1. 从 `main` 拉分支：`git checkout main && git pull && git checkout -b hotfix/ticket-assign-closed`
+2. 只修这一个问题，并补一条能复现它的测试用例（e2e 或单元测试）。
+3. 提交信息用 `hotfix(范围): 说明`，例如 `hotfix(ticket): 修复已关闭工单仍可分配`。
+4. 本地跑 `mvn test` 与 `python3 test-scripts/e2e_test.py` 全部通过。
+5. 开 PR 合入 `main`，在 `main` 上打补丁标签（如 `v0.5.1`），推送后在课程平台点「版本更新提醒」。
+6. 再把 `hotfix/…` 合入 `dev`（或在 `dev` 上 `git cherry-pick`），保证下个版本不会把问题带回来，最后删除 hotfix 分支。
+
+```mermaid
+gitGraph
+    commit id: "v0.5" tag: "v0.5"
+    branch dev
+    checkout dev
+    commit id: "feat: 进行中的功能"
+    checkout main
+    branch hotfix/ticket-assign-closed
+    commit id: "hotfix(ticket): 修复"
+    checkout main
+    merge hotfix/ticket-assign-closed tag: "v0.5.1"
+    checkout dev
+    merge hotfix/ticket-assign-closed
+    commit id: "feat: 继续开发"
+```
+
+#### 提交信息
+
+格式：`类型(范围): 说明`。说明要写清楚改了什么，不能只写「修改bug」「更新」「update」。
+
+| 类型 | 用途 | 示例 |
+| --- | --- | --- |
+| `feat` | 新功能 | `feat(kb): 知识库搜索改用全文检索并按相关度排序` |
+| `fix` | 修复缺陷 | `fix(ticket): 用户只能在已解决后确认关闭工单` |
+| `hotfix` | 已发布版本的紧急修复（见上） | `hotfix(login): 修复禁用账号仍能登录` |
+| `docs` | 文档 | `docs(需求): 补全 UC01–UC15 流程图` |
+| `refactor` | 重构，不改变功能 | `refactor(action): 抽取 JsonAction 基类` |
+| `test` | 测试代码 | `test(e2e): 补充 Struts 校验专项用例` |
+| `perf` | 性能优化 | `perf(db): 为工单列表增加联合索引` |
+| `build` / `ci` | 构建、依赖、部署脚本 | `build(docker): Tomcat 启动参数增加时区` |
+| `chore` | 其他杂项（目录调整、配置） | `chore(repo): 调整 .gitignore` |
+
+强制检查：克隆后执行一次 `git config core.hooksPath .githooks`，之后不符合格式或说明过于笼统的提交会被 `.githooks/commit-msg` 拒绝（合并、回滚提交自动放行）。
+
+历史说明：2026-12-28 用该钩子检查全部历史提交，有 9 条在统一规范之前（2026-11-03 至 2026-12-01）使用了 `deploy:`、`config:`、`security:` 前缀或没有前缀，按现在的规范应分别写成 `build(deploy):`、`chore(config):`、`fix(security):`、`feat:`。这些提交已推送并被平台抽样，改写历史会改变提交哈希，因此保留原样，只在这里说明；之后的提交全部经过钩子检查。
+
+#### 里程碑标签
+
+`v0.1` 需求冻结、`v0.2` 架构评审、`v0.5` 中期、`v1.0` 答辩；紧急修复用补丁号（`v0.5.1`）。
 
 ## 项目简介
 

@@ -1,6 +1,6 @@
 -- =========================================================
 -- 智服 AI —— AI 智能对话客服与工单系统  数据库初始化脚本
--- MySQL 8.x   执行方式：在 Navicat / IDEA Database / mysql 命令行里整段运行
+-- MySQL 8.x（schema 版本 V3，变更记录见 db/migration/CHANGELOG.md）   执行方式：在 Navicat / IDEA Database / mysql 命令行里整段运行
 -- 所有演示账号密码都是 123456
 -- =========================================================
 CREATE DATABASE IF NOT EXISTS cs_db DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
@@ -53,7 +53,9 @@ CREATE TABLE kb_article (
   create_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   update_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   KEY idx_article_category (category_id, status),
-  KEY idx_article_hit (status, hit_count)
+  KEY idx_article_hit (status, hit_count),
+  -- 全文索引：知识库搜索用 MATCH(question, answer) AGAINST(...)。ngram 分词器按 2 字切分，支持中文（MySQL 5.7.6+ / 8.x）
+  FULLTEXT KEY ft_article_qa (question, answer) WITH PARSER ngram
 ) COMMENT '知识库问答';
 
 -- 4. 会话
@@ -93,8 +95,8 @@ CREATE TABLE ticket (
   title       VARCHAR(100) NOT NULL,
   content     TEXT,
   category    VARCHAR(20)  DEFAULT '其他',
-  priority    VARCHAR(10)  NOT NULL DEFAULT 'MEDIUM' COMMENT 'LOW / MEDIUM / HIGH / URGENT',
-  status      VARCHAR(12)  NOT NULL DEFAULT 'PENDING' COMMENT 'PENDING / PROCESSING / RESOLVED / CLOSED',
+  priority    ENUM('LOW','MEDIUM','HIGH','URGENT')            NOT NULL DEFAULT 'MEDIUM' COMMENT '优先级：低 / 中 / 高 / 紧急',
+  status      ENUM('PENDING','PROCESSING','RESOLVED','CLOSED') NOT NULL DEFAULT 'PENDING' COMMENT '待处理 / 处理中 / 已解决 / 已关闭（流转规则见 TicketServiceImpl.FLOW）',
   assignee_id BIGINT       DEFAULT NULL COMMENT '处理客服',
   ai_summary  VARCHAR(255) DEFAULT NULL COMMENT 'AI 摘要',
   ai_tags     VARCHAR(100) DEFAULT NULL COMMENT 'AI 标签，逗号分隔',
