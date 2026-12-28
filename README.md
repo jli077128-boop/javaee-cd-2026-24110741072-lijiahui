@@ -1,7 +1,37 @@
 # 智服 AI —— AI 智能对话客服与工单系统（Struts 2 版）
 
-> 课题 39A · 作者：李嘉辉（昆明学院 软件工程，学号 24110741072）· 课程：Java EE 程序设计
+> Java EE 及高级开发课程设计 · 软件工程 24 级 2 班 · 李嘉辉（学号 24110741072）
 > 部署文档：**[DEPLOY.md](DEPLOY.md)**（从零部署、验证脚本、故障排查）
+
+## 题目信息
+
+| 项目 | 内容 |
+| --- | --- |
+| 抽题编号 | **DK.39A** |
+| 题目 | AI 智能对话客服与工单（对话 / 知识库 / 工单 / 转人工） |
+| 题目类别 | 智能问答与 AI 集成 |
+| 仓库 | 由原选题仓库 [cs-jsp](https://github.com/jli077128-boop/cs-jsp) 迁移而来，保留全部提交历史 |
+
+## 仓库目录说明
+
+| 目录 / 文件 | 内容 |
+| --- | --- |
+| [README.md](README.md) | 题目、技术栈、运行步骤、数据库初始化、目录说明、AI 工具使用声明 |
+| [docs/需求/](docs/需求/) | [需求规格说明书](docs/需求/需求规格说明书.md)（边界、角色、用例、功能与非功能需求、验收标准） |
+| [docs/设计/](docs/设计/) | [架构设计说明书](docs/设计/架构设计说明书.md)（分层图、模块、部署图、ADR）· [数据库设计说明书](docs/设计/数据库设计说明书.md) · [接口清单](docs/设计/接口清单.md) |
+| [docs/测试/](docs/测试/) | [测试用例集](docs/测试/测试用例集.md)、配对部署证据 |
+| [db/](db/) | `init.sql`：建库、建表、索引与演示数据（一键执行） |
+| [src/](src/) | 工程源码，按 Action → Service → DAO 分层 |
+| [AI_LOG.md](AI_LOG.md) | AI 协作记录 |
+| `deploy/`、`Dockerfile`、`docker-compose.yml` | Ubuntu 一键部署脚本、Docker 部署 |
+| `test-scripts/` | 自动化测试脚本（HTTP + WebSocket、浏览器） |
+| `screenshots/` | 系统运行截图 |
+
+### 分支与提交规范
+
+- `main`：可运行主干；`dev`：集成分支；`feature/功能名`：功能分支，经 Pull Request 合入 `dev`，节点验收后合入 `main`。
+- 提交信息格式：`类型(范围): 说明`，类型为 feat / fix / refactor / docs / test / chore。
+- 里程碑标签：`v0.1` 需求冻结、`v0.2` 架构评审、`v0.5` 中期、`v1.0` 答辩。
 
 ## 项目简介
 
@@ -362,3 +392,15 @@ llm.model=deepseek-chat
 运行方法：`python3 test-scripts/e2e_test.py http://localhost:8080/cs`（需先部署好应用并导入演示数据）。
 
 最近一次部署验证（2026-12-03，**Windows 11 + JDK 11.0.33 + Tomcat 9.0.123 + MySQL 8.4.13**，命令行 `startup.bat` 启动，非 IDE）：`/cs/health.jsp` 返回 `UP`（7 张表、10 个用户），数据库连接由 `CS_DB_*` 环境变量注入；故障演练中故意把数据库密码改错，health.jsp 返回 `DOWN` 并给出 `Access denied` 根因，改回后恢复 `UP`。
+
+---
+
+## AI 工具使用声明
+
+本项目使用了 AI 工具，按课程 AI 使用分级规范声明如下：
+
+- **使用的工具**：Hark（AI 助手，用于需求拆解、方案比选、代码生成与重构、测试与部署脚本、文档初稿）；IntelliJ IDEA 自带代码补全。
+- **L1 自由使用**：报错解释、API 查询、注释与文档润色，未逐条记录。
+- **L2 须声明**：架构比选、数据库设计、核心业务规则、重构方案、文档初稿等，逐条记录在 [AI_LOG.md](AI_LOG.md)，包括未采纳的建议及原因。
+- 所有 AI 产出均经本人在本机（Windows 11 + JDK 11 + Tomcat 9 + MySQL 8）运行验证后提交；需求取舍与架构决策由本人确认，并能在答辩中说明。
+
