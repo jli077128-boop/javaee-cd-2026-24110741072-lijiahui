@@ -19,7 +19,11 @@
 | [README.md](README.md) | 题目、技术栈、运行步骤、数据库初始化、目录说明、AI 工具使用声明 |
 | [docs/需求/](docs/需求/) | [需求规格说明书](docs/需求/需求规格说明书.md)（边界、角色、用例、功能与非功能需求、验收标准） |
 | [docs/设计/](docs/设计/) | [架构设计说明书](docs/设计/架构设计说明书.md)（分层图、模块、部署图、ADR）· [数据库设计说明书](docs/设计/数据库设计说明书.md) · [接口清单](docs/设计/接口清单.md) |
-| [docs/测试/](docs/测试/) | [测试用例集](docs/测试/测试用例集.md)、配对部署证据 |
+| [docs/测试/](docs/测试/) | [测试用例集](docs/测试/测试用例集.md) · [测试报告](docs/测试/测试报告.md) · [缺陷登记与回归记录](docs/测试/缺陷登记与回归记录.md) · [安全自查表](docs/测试/安全自查表.md) · 配对部署证据 |
+| [docs/评审/](docs/评审/) | [第 1 轮评语回应](docs/评审/第1轮评语回应.md) · [架构评审记录](docs/评审/架构评审记录.md) · [整改计划](docs/评审/整改计划.md) |
+| [docs/答辩/](docs/答辩/) | [演示脚本](docs/答辩/演示脚本.md) · [AI 使用说明](docs/答辩/AI使用说明.md) · [答辩 PPT](docs/答辩/答辩PPT.pptx) |
+| [docs/工程总结报告.md](docs/工程总结报告.md) | 工程总结报告 |
+| [DEPLOY.md](DEPLOY.md) | 部署说明（Ubuntu / Windows / Docker，常见问题） |
 | [db/](db/) | `init.sql`：建库、建表、索引与演示数据（一键执行，始终为最新版本）；[`migration/`](db/migration/CHANGELOG.md)：表结构变更日志与 `V*.sql` 升级脚本 |
 | [src/](src/) | `main/`：工程源码，按 Action → Service → DAO 分层；`test/`：JUnit 5 单元测试（`mvn test`，JaCoCo 覆盖率报告在 `target/site/jacoco/`） |
 | [AI_LOG.md](AI_LOG.md) | AI 协作记录 |
