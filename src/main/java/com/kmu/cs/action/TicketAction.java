@@ -19,7 +19,7 @@ public class TicketAction extends BaseAction {
 
     @Override
     public String execute() {
-        List<Ticket> all = ServiceFactory.TICKET.my(me().getId());
+        List<Ticket> all = ServiceFactory.ticket().my(me().getId());
         counts = new LinkedHashMap<>();
         for (String k : Dict.TICKET_STATUS.keySet()) counts.put(k, all.stream().filter(t -> k.equals(t.getStatus())).count());
         total = all.size();

@@ -28,6 +28,7 @@
 | 12 | 2026-12-28 | 文档 | 按课程设计仓库规范整理 | 读取老师发的设计方案 / 考核要点，要求生成需求、架构（含 ADR）、数据库、接口、测试用例文档，并按 DAO 查询补索引 | `docs/需求`、`docs/设计`、`docs/测试`、`db/init.sql` 索引、本文件 | 采纳为初稿；需求取舍与 ADR 的理由需本人复核并在答辩中能讲清 |
 | 13 | 2026-12-28 | 评审整改 | 按老师第 1 轮评语逐条修改 | 把评语原文逐条给 AI，要求先核对仓库现状再改，评语与实际不符的地方说明理由；所有改动要有测试或实测数据 | 需求 UC01–UC15 流程图与量化指标、架构彩色数据流图与选型对比、接口版本方案与工单接口、ENUM + FULLTEXT + 迁移脚本、JUnit + JaCoCo、校验专项用例、性能测试脚本、提交信息钩子与 hotfix 流程 | 采纳；工单状态没有按评语示例改成 open/processing/closed 三态，保留四态（理由见数据库设计说明书 3.2）；AI 第一版全文检索用 NATURAL LANGUAGE MODE，被 e2e 测出误命中，改为 BOOLEAN MODE（见下文验证记录 V-07） |
 | 14 | 2026-12-29 | 测试 / 评审 / 答辩材料 | 补齐 v0.2、v0.3、v0.5、v1.0 节点材料 | 提供课程设计方案与评分要点，要求只用仓库中已有的实测数据和提交记录，不得编造缺陷与结果；答辩陈述与问答不由 AI 代写 | 架构评审记录、整改计划、测试报告、缺陷登记与回归记录（8 个，均可追溯到提交或验证记录）、安全自查表（14 项）、演示脚本（操作步骤）、AI 使用说明、PPT 幻灯片、工程总结（个人复盘留给本人） | 采纳；本人复核与代码一致性，工程总结第 5 节本人填写 |
+| 15 | 2026-12-30 | 评审整改 / 重构 | 按老师第 2 轮评语整改，重点：ServiceFactory「循环依赖」与工单状态机图 | 先让 AI 核对仓库中 Service 之间的实际依赖再给方案；评语建议的 `@PostConstruct` 要说明是否适用；要求补单元测试守护；性能对比必须真实测量 | 依赖核对结论：工厂里没有 UserService↔TicketService 互相依赖，真正问题是 `AgentServiceImpl` 内 `new ChatServiceImpl()`、`ChatServiceImpl` 内 `new KnowledgeServiceImpl()` 绕开工厂产生重复实例，且静态字段按声明顺序初始化存在隐患。方案（见下方「#15 重构详情」）；状态机 mermaid 图；LIKE/FULLTEXT 基准脚本；TK-014 批量导入恶意输入用例 | 采纳「按需初始化持有者 + 使用时从工厂取」；**未采纳 `@PostConstruct`**（Service 不是容器托管对象，注解不会被调用）；TK-014 实测发现 D09、D10 两个真实缺陷，按 hotfix 流程修复 |
 
 ## #6 重构详情：Servlet → Struts 2
 
@@ -102,7 +103,49 @@ public class LoginAction extends BaseAction {
 </action>
 ```
 
+> 注：以上为 2026-10-29 重构时的代码；2026-12-30 起 `ServiceFactory.USER` 改为 `ServiceFactory.user()`，见 #15。
+
+### 校验机制示例（第 2 轮评语补充）
+
+提示词（2026-10-29，节选）：「按课堂 03 校验示例，给注册 Action 写声明式校验：账号必填且 4–20 位字母数字下划线，手机号 11 位，密码 6–32 位，两次密码一致；校验失败回到注册页并逐字段显示错误；账号是否已存在需要查库，不能写在 XML 里。」
+
+AI 给出的方案与本项目实际采用的写法：
+
+1. **声明式（XML）**：`src/main/resources/com/kmu/cs/action/RegisterAction-validation.xml`，用 `requiredstring`、`regex`、`stringlength`。字段名写成域模型的 `user.username`。
+2. **OGNL 表达式校验**：两次密码一致原先写在 `validate()` 中，2026-12-30 按评语改为 `fieldexpression`，表达式由 OGNL 在值栈上求值：
+
+```xml
+<field name="confirm">
+    <field-validator type="requiredstring" short-circuit="true">
+        <param name="trim">false</param>
+        <message>请再次输入密码</message>
+    </field-validator>
+    <field-validator type="fieldexpression">
+        <param name="expression"><![CDATA[user.password == null || user.password.isEmpty() || confirm.equals(user.password)]]></param>
+        <message key="register.confirm.mismatch"/>
+    </field-validator>
+</field>
+```
+
+3. **编程式**：需要查库的「账号已被注册」留在 `RegisterAction.validate()`；带日期区间的管理员工单筛选用 `validateExecute()`；批量新增 `AdminKbBatchAction.validate()` 按行下标 `articles[i].xxx` 加字段错误。
+
+评语中举例的 `@RequiredFieldValidator` 注解写法**本项目没有使用**：`TicketAction` 只是工单详情页的操作入口，字段校验在 Service 层（状态机、remark 必填）完成；全项目统一用 XML + `validate()`，避免注解与 XML 两套风格混用。对应测试：e2e「校验：fieldexpression（OGNL）两次密码不一致」及 TC-VAL-01 ~ 17。
+
 本人在重构中的取舍：没有引入 Spring 做依赖注入（课程未讲，用 `ServiceFactory` 单例代替）；Struts 7 是 jakarta 命名空间，不符合 Tomcat 9 基线，选 6.12.0。
+
+## #15 重构详情：ServiceFactory（2026-12-30）
+
+| 项目 | 重构前 | 重构后 |
+| --- | --- | --- |
+| 工厂写法 | 6 个 `public static final` 字段，类加载时按声明顺序全部 `new` | 每个 Service 一个静态内部类持有者（Initialization-on-demand holder），`ServiceFactory.user()` 等 getter 第一次调用时才创建；JVM 类加载保证线程安全 |
+| Service 之间的依赖 | `AgentServiceImpl` 字段 `new ChatServiceImpl()`、`ChatServiceImpl` 字段 `new KnowledgeServiceImpl()`：绕开工厂，各多出一个实例 | 不再持有其他 Service 字段，使用时调用 `ServiceFactory.chat()` / `knowledge()`，全局只有一个实例 |
+| 循环依赖风险 | 若两个 Impl 在构造期互相 `new`，会无限递归（StackOverflowError）；若通过工厂静态字段互相引用，后声明的字段此时还是 `null` | 构造期不依赖任何 Service，从结构上排除 |
+| 守护测试 | 无 | `ServiceFactoryTest`：getter 单例一致；反射断言 6 个 Impl 都没有 Service 类型的实例字段；16 线程并发首次获取只得到一个实例 |
+| 调用方 | `ServiceFactory.USER.xxx()` | `ServiceFactory.user().xxx()`（69 处，机械替换） |
+
+未采纳 `@PostConstruct`：它由 Servlet 容器（或 Spring）在**它托管的对象**创建后回调，例如 Servlet、Filter、Listener；本项目的 Service 是 `ServiceFactory` 自己 `new` 的普通对象，容器不知道它们，注解不会生效。若要用容器生命周期，正确做法是在 `ServletContextListener.contextInitialized` 中初始化，但持有者模式已能按需、线程安全地创建，不需要再引入。
+
+验证：`mvn test` 24 / 24（新增 3 个）；全新建库后 `e2e_test.py` 148 / 148（含新增 2 条 UC04 排队人数用例）。
 
 ## AI 生成代码的验证记录
 
@@ -120,6 +163,8 @@ public class LoginAction extends BaseAction {
 | V-08 | 数据库迁移脚本（#13） | 用 V1 版 `init.sql` 建库 → 执行 V2、V3 → 与最新 `init.sql` 逐表比对 `SHOW CREATE TABLE` | 7 张表结构完全一致 | — |
 | V-09 | 文档中的流程图（#12、#13） | 用 mermaid-cli 逐个渲染，确认没有语法错误 | 需求 17 个图、架构 2 个图全部渲染成功 | — |
 | V-10 | 需求文档与代码一致性（#12、#13） | 对照 `BizException` 提示文字与 Service 代码逐条核对用例描述 | — | UC10 初稿写成「建单后为待处理」，实际代码为「处理中」并多一条 AI 记录，已在提交 112e7e5 修正 |
+| V-12 | ServiceFactory 重构（#15） | `ServiceFactoryTest` 3 个用例 + 全量 e2e | 24 / 24、148 / 148 通过 | 重构前代码运行该测试会因 `AgentServiceImpl.chatService`、`ChatServiceImpl.knowledge` 字段失败 |
+| V-13 | 批量导入参数过滤（#15，TK-014） | 8 种恶意输入手工实测 + e2e 5 条 | 修复前 147 / 151，修复后 151 / 151 | 发现 D09（超长问题泄露数据库报错）、D10（不存在的分类可入库） |
 | V-11 | 性能测试脚本本身（#13） | 第一次运行出现 5 % 登录失败，排查日志 | — | 原因是脚本用了初始化数据里被禁用的 user04 和被 e2e 禁用过的账号，属于脚本问题不是系统问题；脚本改为只用启用账号，并在每次压测前重建数据库 |
 
 ## 未采纳的 AI 建议汇总
@@ -129,3 +174,4 @@ public class LoginAction extends BaseAction {
 3. 只依赖大模型回答（离线无法演示、答案不可控），改为知识库优先、大模型可选。
 4. 按评语示例把工单状态改为 `ENUM('open','processing','closed')` 三态：会丢掉「已解决待用户确认」，改变 UC06 / UC11 的业务流程，改为保留四态的 ENUM。
 5. 全文检索使用 `NATURAL LANGUAGE MODE`：中文 ngram 下召回过宽，测试发现误命中，改用 `BOOLEAN MODE`。
+6. 用 `@PostConstruct` 初始化 `ServiceFactory`（评语建议）：Service 不是容器托管对象，注解不会被回调，改用按需初始化持有者（#15）。

@@ -41,14 +41,14 @@ public class AdminKnowledgeAction extends BaseAction {
 
     @Override
     public String execute() {
-        var list = ServiceFactory.KNOWLEDGE.articles(cid, blank(q) ? null : q, false);
+        var list = ServiceFactory.knowledge().articles(cid, blank(q) ? null : q, false);
         if ("1".equals(status) || "0".equals(status)) {
             int st = Integer.parseInt(status);
             list = list.stream().filter(a -> a.getStatus() == st).collect(Collectors.toList());
         }
-        categories = ServiceFactory.KNOWLEDGE.categories();
+        categories = ServiceFactory.knowledge().categories();
         articles = list;
-        allCount = ServiceFactory.KNOWLEDGE.articles(null, null, false).size();
+        allCount = ServiceFactory.knowledge().articles(null, null, false).size();
         return SUCCESS;
     }
 
@@ -61,7 +61,7 @@ public class AdminKnowledgeAction extends BaseAction {
             a.setAnswer(answer);
             a.setKeywords(trim(keywords));
             a.setStatus("1".equals(status) ? 1 : 0);
-            ServiceFactory.KNOWLEDGE.saveArticle(a);
+            ServiceFactory.knowledge().saveArticle(a);
             return id == null ? "问答已新增" : "问答已保存";
         });
     }
@@ -69,14 +69,14 @@ public class AdminKnowledgeAction extends BaseAction {
     public String articleToggle() {
         return run(() -> {
             int st = "1".equals(status) ? 1 : 0;
-            ServiceFactory.KNOWLEDGE.toggleArticle(id, st);
+            ServiceFactory.knowledge().toggleArticle(id, st);
             return st == 1 ? "已启用，AI 将使用这条问答" : "已停用，AI 不再使用这条问答";
         });
     }
 
     public String articleDelete() {
         return run(() -> {
-            ServiceFactory.KNOWLEDGE.deleteArticle(id);
+            ServiceFactory.knowledge().deleteArticle(id);
             return "问答已删除";
         });
     }
@@ -90,14 +90,14 @@ public class AdminKnowledgeAction extends BaseAction {
             c.setIcon(trim(icon));
             if (!blank(color1) && !blank(color2)) c.setColor(color1.trim() + "," + color2.trim());
             c.setSort(sort);
-            ServiceFactory.KNOWLEDGE.saveCategory(c);
+            ServiceFactory.knowledge().saveCategory(c);
             return id == null ? "分类已新增" : "分类已保存";
         });
     }
 
     public String categoryDelete() {
         return run(() -> {
-            ServiceFactory.KNOWLEDGE.deleteCategory(id);
+            ServiceFactory.knowledge().deleteCategory(id);
             return "分类已删除";
         });
     }

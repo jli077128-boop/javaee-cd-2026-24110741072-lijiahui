@@ -31,7 +31,7 @@ public class OnlineUserListener implements HttpSessionListener, HttpSessionAttri
         if (WebUtil.LOGIN_USER.equals(e.getName()) && e.getValue() instanceof SysUser) {
             SysUser u = (SysUser) e.getValue();
             update(e.getSession().getServletContext(), ONLINE.incrementAndGet());
-            if ("AGENT".equals(u.getRole())) ServiceFactory.USER.setOnline(u.getId(), true);
+            if ("AGENT".equals(u.getRole())) ServiceFactory.user().setOnline(u.getId(), true);
         }
     }
 
@@ -40,7 +40,7 @@ public class OnlineUserListener implements HttpSessionListener, HttpSessionAttri
         if (WebUtil.LOGIN_USER.equals(e.getName()) && e.getValue() instanceof SysUser) {
             SysUser u = (SysUser) e.getValue();
             update(e.getSession().getServletContext(), Math.max(0, ONLINE.decrementAndGet()));
-            if ("AGENT".equals(u.getRole())) ServiceFactory.USER.setOnline(u.getId(), false);
+            if ("AGENT".equals(u.getRole())) ServiceFactory.user().setOnline(u.getId(), false);
         }
     }
 

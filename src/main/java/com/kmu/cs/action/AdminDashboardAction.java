@@ -23,15 +23,15 @@ public class AdminDashboardAction extends JsonAction {
 
     @Override
     public String execute() {
-        stats = ServiceFactory.STATS.dashboard();
+        stats = ServiceFactory.stats().dashboard();
         statsJson = JsonUtil.toJson(stats);
         onlineSessions = OnlineUserListener.onlineCount();
-        latestTickets = ServiceFactory.TICKET.all(null, null).stream().limit(5).collect(Collectors.toList());
+        latestTickets = ServiceFactory.ticket().all(null, null).stream().limit(5).collect(Collectors.toList());
         return SUCCESS;
     }
 
     public String stats() {
-        return json(() -> ServiceFactory.STATS.dashboard());
+        return json(() -> ServiceFactory.stats().dashboard());
     }
 
     public Map<String, Object> getStats() { return stats; }

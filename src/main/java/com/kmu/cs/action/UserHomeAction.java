@@ -18,9 +18,9 @@ public class UserHomeAction extends BaseAction {
 
     @Override
     public String execute() {
-        hot = ServiceFactory.KNOWLEDGE.hot(6);
-        categories = ServiceFactory.KNOWLEDGE.categories();
-        List<Ticket> mine = ServiceFactory.TICKET.my(me().getId());
+        hot = ServiceFactory.knowledge().hot(6);
+        categories = ServiceFactory.knowledge().categories();
+        List<Ticket> mine = ServiceFactory.ticket().my(me().getId());
         ticketCount = mine.size();
         openCount = mine.stream().filter(t -> "PENDING".equals(t.getStatus()) || "PROCESSING".equals(t.getStatus())).count();
         recentTickets = mine.subList(0, Math.min(3, mine.size()));
