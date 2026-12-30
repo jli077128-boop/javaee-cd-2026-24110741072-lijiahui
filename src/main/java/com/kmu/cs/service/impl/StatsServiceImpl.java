@@ -35,8 +35,27 @@ public class StatsServiceImpl implements StatsService {
     public Map<String, Object> dashboard() {
         LocalDate today = LocalDate.now();
         List<ChatSession> sessions = sessionDao.listSince(today.minusDays(6).atStartOfDay());
+        Map<String, Object> trend = trend(sessions, today);
+        List<Map<String, Object>> ticketStatus = new ArrayList<>();
+        long ticketTotal = ticketStatus(ticketStatus);
 
-        // 近 7 天趋势
+        Map<String, Object> kpi = kpi(sessions, trend);
+        kpi.put("ticketTotal", ticketTotal);
+
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("kpi", kpi);
+        out.put("trend", trend);
+        out.put("ticketStatus", ticketStatus);
+        out.put("hotTop", hotTop());
+        out.put("categoryShare", categoryShare(ticketTotal));
+        return out;
+    }
+
+    /**
+     * 近 7 天趋势：days / total / ai / human 四个等长数组，直接给 ECharts 折线图用。
+     * 一次查出 7 天的会话再在内存里按天分组，而不是循环 7 次查库（看板每次打开只发 1 条 SQL）。
+     */
+    private Map<String, Object> trend(List<ChatSession> sessions, LocalDate today) {
         List<String> days = new ArrayList<>();
         List<Integer> total = new ArrayList<>(), ai = new ArrayList<>(), human = new ArrayList<>();
         for (int i = 6; i >= 0; i--) {
@@ -53,8 +72,14 @@ public class StatsServiceImpl implements StatsService {
             ai.add(a);
             human.add(t - a);
         }
+        return Map.of("days", days, "total", total, "ai", ai, "human", human);
+    }
 
-        // KPI
+    /** 顶部 KPI 卡片；AI 独立解决率 = 近 7 天 AI 解决的会话 / 近 7 天全部会话 */
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> kpi(List<ChatSession> sessions, Map<String, Object> trend) {
+        List<Integer> total = (List<Integer>) trend.get("total");
+        List<Integer> ai = (List<Integer>) trend.get("ai");
         int sum = total.stream().mapToInt(Integer::intValue).sum();
         int aiSum = ai.stream().mapToInt(Integer::intValue).sum();
         OptionalDouble avg = sessions.stream().filter(s -> s.getRating() != null).mapToInt(ChatSession::getRating).average();
@@ -67,36 +92,36 @@ public class StatsServiceImpl implements StatsService {
         kpi.put("onlineAgents", userDao.countOnlineAgents());
         kpi.put("queueCount", sessionDao.countQueue());
         kpi.put("userCount", userDao.countByRole("USER"));
+        return kpi;
+    }
 
-        // 工单状态分布
+    /** 工单状态分布（按字典顺序，数量为 0 的状态也输出，饼图图例保持固定），返回工单总数 */
+    private long ticketStatus(List<Map<String, Object>> out) {
         Map<String, Long> byStatus = ticketDao.groupByStatus();
-        List<Map<String, Object>> ticketStatus = new ArrayList<>();
         long ticketTotal = 0;
         for (Map.Entry<String, String> e : Dict.TICKET_STATUS.entrySet()) {
             long v = byStatus.getOrDefault(e.getKey(), 0L);
             ticketTotal += v;
-            ticketStatus.add(Map.of("name", e.getValue(), "value", v));
+            out.add(Map.of("name", e.getValue(), "value", v));
         }
-        kpi.put("ticketTotal", ticketTotal);
+        return ticketTotal;
+    }
 
-        // 分类占比（百分比）
+    /** 分类占比（百分比）；总数为 0 时按 1 算，避免除以 0 */
+    private List<Map<String, Object>> categoryShare(long ticketTotal) {
         List<Map<String, Object>> categoryShare = new ArrayList<>();
         final long tt = Math.max(1, ticketTotal);
         ticketDao.groupByCategory().forEach((k, v) -> categoryShare.add(Map.of("name", k, "value", Math.round(v * 100.0 / tt))));
+        return categoryShare;
+    }
 
-        // 热门问题 Top5（按知识库命中次数）
+    /** 热门问题 Top5（按知识库命中次数），去掉问题末尾的问号让图表标签更短 */
+    private List<Map<String, Object>> hotTop() {
         List<Map<String, Object>> hotTop = new ArrayList<>();
         for (KbArticle a : articleDao.hot(5)) {
             hotTop.add(Map.of("name", a.getQuestion().replaceAll("[？?]$", ""), "value", a.getHitCount()));
         }
-
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("kpi", kpi);
-        out.put("trend", Map.of("days", days, "total", total, "ai", ai, "human", human));
-        out.put("ticketStatus", ticketStatus);
-        out.put("hotTop", hotTop);
-        out.put("categoryShare", categoryShare);
-        return out;
+        return hotTop;
     }
 
     private static double round(double v, int scale) {
