@@ -118,6 +118,20 @@ check("登录限流：锁定期间密码正确也不能登录", r.status_code ==
 _, r = login("user02")
 check("登录限流：其他账号不受影响", r.status_code == 302, r.status_code)
 
+# CSRF（#18）：写操作校验 Origin / Referer；Session Cookie 带 SameSite=Lax
+host = BASE.split("/")[2]
+r = requests.post(BASE + "/login.action", data={"username": "user01", "password": "123456"}, headers={"Origin": "http://evil.example.com"}, allow_redirects=False)
+check("CSRF：跨站 Origin 提交登录 → 403", r.status_code == 403 and not bad_page(r.text), r.status_code)
+r = requests.post(BASE + "/login.action", data={"username": "user01", "password": "123456"}, headers={"Origin": "http://" + host, "Referer": BASE + "/login.action"}, allow_redirects=False)
+check("CSRF：同源 Origin 正常登录", r.status_code == 302, r.status_code)
+check("CSRF：JSESSIONID 带 SameSite=Lax", "samesite=lax" in r.headers.get("Set-Cookie", "").lower(), r.headers.get("Set-Cookie"))
+csrf_s = requests.Session()
+csrf_s.cookies.update(r.cookies)
+r = csrf_s.post(BASE + "/api/chat/ask.action", data={"question": "怎么申请退款"}, headers={"Referer": "http://evil.example.com/x.html"})
+check("CSRF：已登录用户被跨站 Referer 调接口 → 403 JSON", r.status_code == 403 and '"code":403' in r.text.replace(" ", ""), (r.status_code, r.text[:100]))
+r = csrf_s.get(BASE + "/user/home.action", headers={"Referer": "http://evil.example.com/x.html"})
+check("CSRF：GET 请求不受影响（从外站链接点进来）", r.status_code == 200, r.status_code)
+
 # ---------------- 用户端 ----------------
 user, r = login("user01")
 check("user01 登录 → /user/home.action", r.status_code == 302 and r.headers["Location"].endswith("/user/home.action"), r.headers.get("Location"))
@@ -217,6 +231,23 @@ check("客服 WebSocket 收到结束通知", wsa.wait(lambda e: e.get("type") ==
 d = api(user, "/api/chat/rate.action", {"sessionId": hsid, "rating": 4})
 check("人工会话评价", d.get("code") == 200, d)
 wsu.close(); wsa.close()
+
+
+def ws_closed_by_server(sess, origin):
+    """用登录用户的 Cookie 连 WebSocket，返回服务端是否立即以 1008（未登录）关闭连接"""
+    c = websocket.WebSocket()
+    c.connect(BASE.replace("http", "ws", 1) + "/ws/chat", cookie="; ".join(f"{k}={v}" for k, v in sess.cookies.items()), origin=origin, timeout=5)
+    try:
+        op, data = c.recv_data(control_frame=True)
+        return op == websocket.ABNF.OPCODE_CLOSE and len(data) >= 2 and int.from_bytes(data[:2], "big") == 1008
+    except websocket.WebSocketTimeoutException:
+        return False
+    finally:
+        c.close()
+
+
+check("CSRF：跨站 Origin 连 WebSocket（CSWSH）→ 按未登录关闭(1008)", ws_closed_by_server(user, "http://evil.example.com"), "")
+check("CSRF：同源 Origin 连 WebSocket 正常", not ws_closed_by_server(user, "http://" + BASE.split("/")[2]), "")
 
 # ---------------- 管理员 ----------------
 admin, r = login("admin")
