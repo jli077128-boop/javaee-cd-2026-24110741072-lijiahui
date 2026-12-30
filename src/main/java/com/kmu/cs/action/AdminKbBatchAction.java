@@ -25,7 +25,7 @@ public class AdminKbBatchAction extends BaseAction {
 
     @Override
     public String input() {
-        categories = ServiceFactory.KNOWLEDGE.categories();
+        categories = ServiceFactory.knowledge().categories();
         while (articles.size() < ROWS) articles.add(new KbArticle());
         return INPUT;
     }
@@ -54,7 +54,7 @@ public class AdminKbBatchAction extends BaseAction {
                 a.setQuestion(a.getQuestion().trim());
                 a.setKeywords(trim(a.getKeywords()));
                 a.setStatus(a.getStatus() == null ? 1 : (a.getStatus() == 1 ? 1 : 0));
-                ServiceFactory.KNOWLEDGE.saveArticle(a);
+                ServiceFactory.knowledge().saveArticle(a);
                 n++;
             }
         } catch (BizException e) {

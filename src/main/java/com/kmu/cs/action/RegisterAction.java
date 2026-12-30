@@ -30,7 +30,7 @@ public class RegisterAction extends BaseAction {
         }
         String name = trim(user.getUsername());
         if (name != null && name.matches("^[A-Za-z0-9_]{4,20}$") && !hasFieldErrors()
-                && ServiceFactory.USER.list(null, name).stream().anyMatch(u -> name.equalsIgnoreCase(u.getUsername()))) {
+                && ServiceFactory.user().list(null, name).stream().anyMatch(u -> name.equalsIgnoreCase(u.getUsername()))) {
             addFieldError("user.username", getText("register.username.exists"));
         }
     }
@@ -38,7 +38,7 @@ public class RegisterAction extends BaseAction {
     @Override
     public String execute() {
         try {
-            ServiceFactory.USER.register(trim(user.getUsername()), user.getPassword(), trim(user.getNickname()), trim(user.getPhone()));
+            ServiceFactory.user().register(trim(user.getUsername()), user.getPassword(), trim(user.getNickname()), trim(user.getPhone()));
             flash("注册成功，请登录");
             return SUCCESS;
         } catch (BizException e) {

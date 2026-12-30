@@ -33,16 +33,16 @@ public class TicketDetailAction extends BaseAction {
     public String detail() {
         SysUser me = me();
         try {
-            t = ServiceFactory.TICKET.detail(id, me);
+            t = ServiceFactory.ticket().detail(id, me);
         } catch (BizException e) {
             ServletActionContext.getResponse().setStatus(404);
             return NOT_FOUND;
         }
-        records = ServiceFactory.TICKET.records(t.getId());
+        records = ServiceFactory.ticket().records(t.getId());
         if (t.getSessionId() != null && !"USER".equals(me.getRole())) {
-            sessionMessages = ServiceFactory.CHAT.messages(t.getSessionId(), me);
+            sessionMessages = ServiceFactory.chat().messages(t.getSessionId(), me);
         }
-        if ("ADMIN".equals(me.getRole())) agents = ServiceFactory.USER.list("AGENT", null);
+        if ("ADMIN".equals(me.getRole())) agents = ServiceFactory.user().list("AGENT", null);
         return SUCCESS;
     }
 
@@ -51,17 +51,17 @@ public class TicketDetailAction extends BaseAction {
         try {
             switch (op == null ? "" : op) {
                 case "status":
-                    ServiceFactory.TICKET.updateStatus(id, status, trim(remark), me);
+                    ServiceFactory.ticket().updateStatus(id, status, trim(remark), me);
                     flash("工单已更新为「" + Dict.TICKET_STATUS.getOrDefault(status, status) + "」");
                     break;
                 case "note":
                     if ("USER".equals(me.getRole())) throw new BizException("无权操作");
-                    ServiceFactory.TICKET.addNote(id, trim(remark), me);
+                    ServiceFactory.ticket().addNote(id, trim(remark), me);
                     flash("已添加处理记录");
                     break;
                 case "assign":
                     if (!"ADMIN".equals(me.getRole())) throw new BizException("只有管理员可以分配工单");
-                    ServiceFactory.TICKET.assign(id, agentId, me);
+                    ServiceFactory.ticket().assign(id, agentId, me);
                     flash("已分配客服");
                     break;
                 default:

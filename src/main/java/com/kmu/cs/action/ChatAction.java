@@ -25,17 +25,17 @@ public class ChatAction extends BaseAction {
     @Override
     public String execute() {
         SysUser me = me();
-        sessions = ServiceFactory.CHAT.mySessions(me.getId());
+        sessions = ServiceFactory.chat().mySessions(me.getId());
         if (sid != null) {
-            ChatSession cur = ServiceFactory.CHAT.session(sid);
+            ChatSession cur = ServiceFactory.chat().session(sid);
             if (cur != null && cur.getUserId().equals(me.getId())) {
                 current = cur;
-                messages = ServiceFactory.CHAT.messages(sid, me);
-                if (cur.getAgentId() != null) agent = ServiceFactory.USER.findById(cur.getAgentId());
+                messages = ServiceFactory.chat().messages(sid, me);
+                if (cur.getAgentId() != null) agent = ServiceFactory.user().findById(cur.getAgentId());
             }
         }
-        hot = ServiceFactory.KNOWLEDGE.hot(5);
-        List<Ticket> tickets = ServiceFactory.TICKET.my(me.getId());
+        hot = ServiceFactory.knowledge().hot(5);
+        List<Ticket> tickets = ServiceFactory.ticket().my(me.getId());
         myTickets = tickets.subList(0, Math.min(4, tickets.size()));
         return SUCCESS;
     }

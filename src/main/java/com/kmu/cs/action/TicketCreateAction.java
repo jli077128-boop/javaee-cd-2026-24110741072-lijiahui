@@ -49,7 +49,7 @@ public class TicketCreateAction extends BaseAction implements ModelDriven<Ticket
         fromSession = ownSession(ticket.getSessionId());
         if (fromSession != null) in.setSessionId(fromSession.getId());
         try {
-            Ticket t = ServiceFactory.TICKET.create(in, me());
+            Ticket t = ServiceFactory.ticket().create(in, me());
             newId = t.getId();
             flash("工单 " + t.getTicketNo() + " 提交成功，客服会尽快处理");
             return SUCCESS;
@@ -61,7 +61,7 @@ public class TicketCreateAction extends BaseAction implements ModelDriven<Ticket
 
     private ChatSession ownSession(Long id) {
         if (id == null) return null;
-        ChatSession s = ServiceFactory.CHAT.session(id);
+        ChatSession s = ServiceFactory.chat().session(id);
         return s != null && s.getUserId().equals(me().getId()) ? s : null;
     }
 

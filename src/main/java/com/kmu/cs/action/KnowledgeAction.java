@@ -21,22 +21,22 @@ public class KnowledgeAction extends BaseAction {
 
     @Override
     public String execute() {
-        categories = ServiceFactory.KNOWLEDGE.categories();
-        currentCategory = ServiceFactory.KNOWLEDGE.category(cid);
-        articles = ServiceFactory.KNOWLEDGE.articles(cid, q, true);
+        categories = ServiceFactory.knowledge().categories();
+        currentCategory = ServiceFactory.knowledge().category(cid);
+        articles = ServiceFactory.knowledge().articles(cid, q, true);
         return SUCCESS;
     }
 
     /** /user/kbDetail.action?id= */
     public String detail() {
-        categories = ServiceFactory.KNOWLEDGE.categories();
-        KbArticle a = id == null ? null : ServiceFactory.KNOWLEDGE.article(id);
+        categories = ServiceFactory.knowledge().categories();
+        KbArticle a = id == null ? null : ServiceFactory.knowledge().article(id);
         if (a == null || a.getStatus() != 1) {
             org.apache.struts2.ServletActionContext.getResponse().setStatus(404);
             return NOT_FOUND;
         }
         article = a;
-        related = ServiceFactory.KNOWLEDGE.articles(a.getCategoryId(), null, true)
+        related = ServiceFactory.knowledge().articles(a.getCategoryId(), null, true)
                 .stream().filter(x -> !x.getId().equals(a.getId())).limit(5).collect(Collectors.toList());
         return SUCCESS;
     }

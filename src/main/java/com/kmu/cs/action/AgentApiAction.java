@@ -20,35 +20,35 @@ public class AgentApiAction extends JsonAction {
     private String priority;
 
     public String queue() {
-        return json(() -> ServiceFactory.AGENT.queue(me().getId()));
+        return json(() -> ServiceFactory.agent().queue(me().getId()));
     }
 
     public String customer() {
-        return json(() -> ServiceFactory.AGENT.customer(userId));
+        return json(() -> ServiceFactory.agent().customer(userId));
     }
 
     public String suggest() {
-        return json(() -> ServiceFactory.AGENT.suggestions(tag, sessionId));
+        return json(() -> ServiceFactory.agent().suggestions(tag, sessionId));
     }
 
     public String poll() {
-        return json(() -> ServiceFactory.CHAT.poll(me(), sessionId, afterId));
+        return json(() -> ServiceFactory.chat().poll(me(), sessionId, afterId));
     }
 
     public String accept() {
         return json(() -> {
-            ServiceFactory.AGENT.accept(me().getId(), sessionId);
+            ServiceFactory.agent().accept(me().getId(), sessionId);
             return "ok";
         });
     }
 
     public String send() {
-        return json(() -> ServiceFactory.AGENT.send(me().getId(), sessionId, content));
+        return json(() -> ServiceFactory.agent().send(me().getId(), sessionId, content));
     }
 
     public String end() {
         return json(() -> {
-            ServiceFactory.CHAT.end(me(), sessionId);
+            ServiceFactory.chat().end(me(), sessionId);
             return "ok";
         });
     }
@@ -56,7 +56,7 @@ public class AgentApiAction extends JsonAction {
     /** 客服一键建单 */
     public String ticket() {
         return json(() -> {
-            Ticket t = ServiceFactory.TICKET.createByAgent(sessionId, title, content, blank(priority) ? null : priority, me());
+            Ticket t = ServiceFactory.ticket().createByAgent(sessionId, title, content, blank(priority) ? null : priority, me());
             return Map.of("id", t.getId(), "ticketNo", t.getTicketNo());
         });
     }

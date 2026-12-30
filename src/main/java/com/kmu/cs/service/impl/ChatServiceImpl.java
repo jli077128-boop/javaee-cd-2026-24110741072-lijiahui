@@ -1,5 +1,6 @@
 package com.kmu.cs.service.impl;
 
+import com.kmu.cs.service.ServiceFactory;
 import com.kmu.cs.dao.ChatMessageDao;
 import com.kmu.cs.dao.ChatSessionDao;
 import com.kmu.cs.dao.UserDao;
@@ -11,7 +12,6 @@ import com.kmu.cs.entity.ChatSession;
 import com.kmu.cs.entity.KbArticle;
 import com.kmu.cs.entity.SysUser;
 import com.kmu.cs.service.ChatService;
-import com.kmu.cs.service.KnowledgeService;
 import com.kmu.cs.util.BizException;
 import com.kmu.cs.util.LlmClient;
 import com.kmu.cs.util.Rules;
@@ -30,7 +30,6 @@ public class ChatServiceImpl implements ChatService {
     private final ChatSessionDao sessionDao = new ChatSessionDaoImpl();
     private final ChatMessageDao messageDao = new ChatMessageDaoImpl();
     private final UserDao userDao = new UserDaoImpl();
-    private final KnowledgeService knowledge = new KnowledgeServiceImpl();
 
     @Override
     public List<ChatSession> mySessions(Long userId) {
@@ -92,8 +91,8 @@ public class ChatServiceImpl implements ChatService {
         ChatMessage um = saveMsg(s.getId(), "USER", userId, q);
 
         // 4. 检索知识库
-        List<KbArticle> hits = knowledge.search(q, 3);
-        if (!hits.isEmpty()) knowledge.hit(hits.get(0).getId());
+        List<KbArticle> hits = ServiceFactory.knowledge().search(q, 3);
+        if (!hits.isEmpty()) ServiceFactory.knowledge().hit(hits.get(0).getId());
 
         String answer = null;
         if (LlmClient.enabled()) {
@@ -142,7 +141,7 @@ public class ChatServiceImpl implements ChatService {
     private List<String> suggest(List<KbArticle> hits) {
         if (hits.isEmpty()) return List.of("转人工", "生成工单", "换个问题");
         List<String> out = new ArrayList<>();
-        for (KbArticle a : knowledge.articles(hits.get(0).getCategoryId(), null, true)) {
+        for (KbArticle a : ServiceFactory.knowledge().articles(hits.get(0).getCategoryId(), null, true)) {
             if (!a.getId().equals(hits.get(0).getId()) && out.size() < 2) out.add(a.getQuestion());
         }
         out.add("生成工单");
