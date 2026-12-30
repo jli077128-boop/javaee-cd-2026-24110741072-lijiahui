@@ -65,6 +65,11 @@ public class KnowledgeServiceImpl implements KnowledgeService {
         if (a.getCategoryId() == null) throw new BizException("请选择分类");
         if (a.getQuestion() == null || a.getQuestion().isBlank()) throw new BizException("问题不能为空");
         if (a.getAnswer() == null || a.getAnswer().isBlank()) throw new BizException("答案不能为空");
+        // 与表结构 kb_article.question / keywords VARCHAR(200) 一致；不校验时超长会把数据库原始报错（含列名）显示到页面
+        if (a.getQuestion().length() > 200) throw new BizException("问题不能超过 200 个字");
+        if (a.getKeywords() != null && a.getKeywords().length() > 200) throw new BizException("关键词不能超过 200 个字");
+        // 分类必须存在：表上没有外键，不校验时可写入 category_id=999 这种孤儿数据
+        if (categoryDao.findById(a.getCategoryId()) == null) throw new BizException("分类不存在");
         if (a.getStatus() == null) a.setStatus(1);
         if (a.getId() == null) articleDao.insert(a);
         else articleDao.update(a);

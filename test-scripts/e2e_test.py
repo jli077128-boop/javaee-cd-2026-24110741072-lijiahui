@@ -347,6 +347,28 @@ check("批量校验：一行都没填 → actionerror", "请至少填写一行�
 r = admin.post(BASE + "/admin/kbBatch.action", data={"articles[0].categoryId": "1", "articles[0].question": "只有问题没有答案"})
 check("批量校验：缺答案 → 第 1 行字段错误并保留已填内容", "第 1 行：答案不能为空" in r.text and re.search(r'name="articles\[0\]\.question"[^>]*value="只有问题没有答案"', r.text), "")
 
+# 5b) 批量导入参数过滤（安全自查 TK-014，hotfix/kb-batch-param-check）
+def kb_count():
+    return len(re.findall(r'id="ans-(\d+)"', admin.get(BASE + "/admin/kb.action").text))
+n0 = kb_count()
+r = admin.post(BASE + "/admin/kbBatch.action", data={"articles[0].categoryId": "1", "articles[0].question": "长" * 300, "articles[0].answer": "a"})
+check("TK-014 超长问题 → 字段错误，不泄露数据库报错", "第 1 行：问题不能超过 200 个字" in r.text and "Data truncation" not in r.text and "数据库插入失败" not in r.text, "")
+r = admin.post(BASE + "/admin/kbBatch.action", data={"articles[0].categoryId": "999", "articles[0].question": "不存在的分类", "articles[0].answer": "a"})
+check("TK-014 不存在的分类 → 字段错误，不写入孤儿数据", "第 1 行：分类不存在" in r.text, "")
+r = admin.post(BASE + "/admin/kbBatch.action", data={"articles[0].categoryId": "1", "articles[0].question": "合法行", "articles[0].answer": "a",
+                                                     "articles[1].categoryId": "999", "articles[1].question": "非法行", "articles[1].answer": "a"})
+check("TK-014 一行非法 → 整批不保存", "第 2 行：分类不存在" in r.text and kb_count() == n0, kb_count())
+r = admin.post(BASE + "/admin/kbBatch.action", data={"articles[0].categoryId": "1 OR 1=1", "articles[0].question": "q", "articles[0].answer": "a"})
+check("TK-014 categoryId 注入 → 类型转换失败", "第 1 行：请选择分类" in r.text and not bad_page(r.text), "")
+tag = "注入" + str(random.randint(1000, 9999))
+r = admin.post(BASE + "/admin/kbBatch.action", data={"articles[0].categoryId": "1", "articles[0].question": tag + "x'); DROP TABLE kb_article; -- ",
+                                                     "articles[0].answer": "a' OR '1'='1", "articles[0].id": "1", "articles[0].status": "9"}, allow_redirects=False)
+r = admin.get(BASE + "/admin/kb.action?q=" + tag)
+ids = re.findall(r'id="ans-(\d+)"', r.text)
+check("TK-014 SQL 片段按普通文本保存、id 篡改无效、status 越界归 0", len(ids) == 1 and ids[0] != "1" and "DROP TABLE" in r.text and "row-off" in r.text and kb_count() == n0 + 1, ids)
+for i in ids:
+    admin.post(BASE + "/admin/kb_articleDelete.action", data={"id": i})
+
 # 6) ModelDriven<Ticket>
 d = api(user, "/api/chat/ask.action", {"question": "怎么申请退款"})
 msid = d["data"]["sessionId"]
