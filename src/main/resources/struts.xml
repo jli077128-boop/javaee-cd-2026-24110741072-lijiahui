@@ -101,8 +101,10 @@
             <result name="input">/WEB-INF/jsp/login.jsp</result>
             <result name="success" type="redirect">${target}</result>
         </action>
+        <!-- 退出只接受 POST（防外站用 GET 链接让用户被动退出），GET 访问回首页 -->
         <action name="logout" class="com.kmu.cs.action.LogoutAction">
             <result name="success" type="redirectAction">login</result>
+            <result name="home" type="redirect">/index.jsp</result>
         </action>
         <!-- 参数接收方式二：域模型 user.xxx；输入校验 RegisterAction-validation.xml + validate() -->
         <action name="registerForm" class="com.kmu.cs.action.RegisterAction" method="input">

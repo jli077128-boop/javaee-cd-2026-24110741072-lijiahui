@@ -20,7 +20,7 @@
         <div class="me">
             <span class="avatar" style="background:${me.avatarColor}"><c:out value="${me.initial}"/></span>
             <div class="flex-1"><b class="ellipsis"><s:property value="#session.loginUser.nickname"/></b><small><span class="dot dot-on"></span> ${me.roleText}在线</small></div>
-            <a class="icon-btn" href="${ctx}/logout.action" title="退出登录"><i class="ri-logout-box-r-line"></i></a>
+            <form action="${ctx}/logout.action" method="post" class="logout-form"><button type="submit" class="icon-btn" title="退出登录"><i class="ri-logout-box-r-line"></i></button></form>
         </div>
     </aside>
     <main class="a-main">
