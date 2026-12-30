@@ -26,6 +26,9 @@ HC=$(echo "$H" | tail -1); HB=$(echo "$H" | sed '$d')
 if [[ "$HC" == "200" ]] && echo "$HB" | grep -q '"status": "UP"'; then ok "health.jsp 返回 200，status=UP"; else bad "health.jsp 返回 $HC（Tomcat 未启动 / 上下文路径不对 / 数据库连不上）"; fi
 if echo "$HB" | grep -q '"status": "OK"'; then
   ok "数据库连通：$(echo "$HB" | grep -o '"mysqlVersion": "[^"]*"')，$(echo "$HB" | grep -o '"tables": [0-9]*')"
+elif ! echo "$HB" | grep -q '"db"'; then
+  # 2026-12-30 起详情只对服务器本机显示；status=UP 已说明数据库连通
+  echo "        （不是在服务器本机运行，health.jsp 只返回 status；在服务器上执行本脚本可看到数据库详情）"
 else bad "数据库检查失败：$(echo "$HB" | grep -o '"error": "[^"]*"')"; fi
 echo "$HB" | grep -o '"server": "[^"]*"' | sed 's/^/        /'
 

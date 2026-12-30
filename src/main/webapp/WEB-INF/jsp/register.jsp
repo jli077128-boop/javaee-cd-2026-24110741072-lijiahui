@@ -29,6 +29,8 @@
             </s:elseif>
             <%-- 参数接收方式二：域模型 user.xxx；novalidate 关闭浏览器自带校验，演示服务端 Struts 校验 --%>
             <s:form action="register" namespace="/" method="post" theme="simple" novalidate="novalidate" id="registerForm">
+                <%-- 防重复提交令牌（struts.xml 中该 Action 配了 tokenSession 拦截器），输出两个隐藏域 --%>
+                <s:token/>
                 <div class="row-2">
                     <div class="field"><label>账号 *</label><s:textfield name="user.username" cssClass="input" placeholder="4-20 位字母数字" maxlength="20"/><s:fielderror fieldName="user.username" theme="simple"/></div>
                     <div class="field"><label>昵称</label><s:textfield name="user.nickname" cssClass="input" placeholder="怎么称呼您" maxlength="16"/><s:fielderror fieldName="user.nickname" theme="simple"/></div>

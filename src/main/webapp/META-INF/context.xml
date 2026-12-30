@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Tomcat 9 应用级配置：Session Cookie（JSESSIONID）加 SameSite=Lax，
+     跨站 POST / Ajax 不会带上登录 Cookie，是 CSRF 的第二道防线（第一道是 CsrfInterceptor 校验来源） -->
+<Context>
+    <CookieProcessor className="org.apache.tomcat.util.http.Rfc6265CookieProcessor" sameSiteCookies="lax"/>
+</Context>

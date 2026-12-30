@@ -111,7 +111,7 @@
                     <c:choose>
                         <c:when test="${t.status eq 'RESOLVED'}">
                             <h3 class="section-title">确认解决</h3>
-                            <p class="muted" style="font-size:13px">客服已标记为已解决，如果问题确实解决了，请确认关闭工单。</p>
+                            <p class="muted" style="font-size:13px">客服已标记为已解决，如果问题确实解决了，请确认关闭工单。<c:if test="${applicationScope.autoCloseHours gt 0}">超过 ${applicationScope.autoCloseHours} 小时未确认，系统将自动关闭。</c:if></p>
                             <form method="post" action="${ctx}/ticket/update.action" class="mt-12">
                                 <input type="hidden" name="id" value="${t.id}"><input type="hidden" name="op" value="status"><input type="hidden" name="status" value="CLOSED">
                                 <div class="field"><input class="input" name="remark" maxlength="200" placeholder="说点什么（选填）" value="用户确认问题已解决"></div>
@@ -145,7 +145,7 @@
                 </c:if>
                 <section class="glass panel rise rise-2">
                     <h3 class="section-title">处理工单</h3>
-                    <p class="muted" style="font-size:12px;margin:-4px 0 10px">状态流转规则：待处理 → 处理中 → 已解决 → 已关闭；标记「已解决」须填写处理说明；「已关闭」为终态，不可再变更或重新分配。</p>
+                    <p class="muted" style="font-size:12px;margin:-4px 0 10px">状态流转规则：待处理 → 处理中 → 已解决 → 已关闭；标记「已解决」须填写处理说明；「已关闭」为终态，不可再变更或重新分配。<c:if test="${applicationScope.autoCloseHours gt 0}">「已解决」超过 ${applicationScope.autoCloseHours} 小时用户未确认，系统自动关闭。</c:if></p>
                     <form method="post" action="${ctx}/ticket/update.action">
                         <input type="hidden" name="id" value="${t.id}"><input type="hidden" name="op" value="status">
                         <div class="field">

@@ -16,10 +16,10 @@ import com.kmu.cs.entity.Ticket;
 import com.kmu.cs.entity.TicketRecord;
 import com.kmu.cs.service.TicketService;
 import com.kmu.cs.util.BizException;
-import com.kmu.cs.util.DBUtil;
 import com.kmu.cs.util.Dict;
 import com.kmu.cs.util.LlmClient;
 import com.kmu.cs.util.Rules;
+import com.kmu.cs.util.Tx;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -37,10 +37,25 @@ import java.util.Set;
 /** 工单：提交、查询、状态流转、分配、处理记录、AI 分类（业务规则与现代版一致） */
 public class TicketServiceImpl implements TicketService {
 
-    private final TicketDao ticketDao = new TicketDaoImpl();
-    private final TicketRecordDao recordDao = new TicketRecordDaoImpl();
-    private final UserDao userDao = new UserDaoImpl();
-    private final ChatSessionDao sessionDao = new ChatSessionDaoImpl();
+    private final TicketDao ticketDao;
+    private final TicketRecordDao recordDao;
+    private final UserDao userDao;
+    private final ChatSessionDao sessionDao;
+    private final Tx tx;
+
+    /** 生产环境：ServiceFactory 用无参构造器，DAO 为 JDBC 实现 */
+    public TicketServiceImpl() {
+        this(new TicketDaoImpl(), new TicketRecordDaoImpl(), new UserDaoImpl(), new ChatSessionDaoImpl(), Tx.JDBC);
+    }
+
+    /** 构造器注入 DAO 接口与事务：单元测试可传入手写的假实现，不需要数据库 */
+    public TicketServiceImpl(TicketDao ticketDao, TicketRecordDao recordDao, UserDao userDao, ChatSessionDao sessionDao, Tx tx) {
+        this.ticketDao = ticketDao;
+        this.recordDao = recordDao;
+        this.userDao = userDao;
+        this.sessionDao = sessionDao;
+        this.tx = tx;
+    }
 
     @Override
     public List<Ticket> my(Long userId) {
@@ -137,17 +152,17 @@ public class TicketServiceImpl implements TicketService {
     @Override
     public Ticket create(Ticket in, SysUser creator) {
         try {
-            DBUtil.beginTx();
+            tx.begin();
             long id = doCreate(in, creator.getId());
             addRecord(id, creator.getId(), creator.getNickname(), "CREATE", in.getSessionId() != null ? "用户通过 AI 对话提交工单" : "用户提交工单");
             addRecord(id, null, "智服 AI", "AI", "自动分类为「" + in.getCategory() + "」，优先级判定：" + Dict.PRIORITY.getOrDefault(in.getPriority(), "中"));
-            DBUtil.commit();
+            tx.commit();
             return ticketDao.findById(id);
         } catch (BizException e) {
-            DBUtil.rollback();
+            tx.rollback();
             throw e;
         } catch (Exception e) {
-            DBUtil.rollback();
+            tx.rollback();
             throw new RuntimeException(e);
         }
     }
@@ -164,18 +179,18 @@ public class TicketServiceImpl implements TicketService {
         in.setStatus("PROCESSING");
         in.setAssigneeId(agent.getId());
         try {
-            DBUtil.beginTx();
+            tx.begin();
             long id = doCreate(in, s.getUserId());
             addRecord(id, agent.getId(), agent.getNickname(), "CREATE", "客服根据人工会话创建工单");
             addRecord(id, null, "智服 AI", "AI", "自动分类为「" + in.getCategory() + "」，优先级判定：" + Dict.PRIORITY.getOrDefault(in.getPriority(), "中"));
             addRecord(id, agent.getId(), agent.getNickname(), "ASSIGN", "已分配给" + agent.getNickname());
-            DBUtil.commit();
+            tx.commit();
             return ticketDao.findById(id);
         } catch (BizException e) {
-            DBUtil.rollback();
+            tx.rollback();
             throw e;
         } catch (Exception e) {
-            DBUtil.rollback();
+            tx.rollback();
             throw new RuntimeException(e);
         }
     }
@@ -261,6 +276,32 @@ public class TicketServiceImpl implements TicketService {
         if (t == null) throw new BizException("工单不存在");
         checkAgentOwns(t, me);
         addRecord(id, me.getId(), me.getNickname(), "PROCESS", content);
+    }
+
+    /** 系统自动关闭时写入处理记录的说明，%d 为小时数 */
+    static final String AUTO_CLOSE_TEXT = "已解决超过 %d 小时用户未确认，系统自动关闭";
+
+    @Override
+    public int autoCloseResolved(int hours) {
+        if (hours <= 0) return 0;
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime cutoff = now.minusHours(hours);
+        int closed = 0;
+        for (Long id : ticketDao.listResolvedIdsBefore(cutoff)) {
+            try {
+                tx.begin();
+                // 条件更新：期间用户已关闭或退回处理中的工单影响 0 行，不写记录
+                if (ticketDao.closeIfResolvedBefore(id, cutoff, now) == 1) {
+                    addRecord(id, null, "系统", "CLOSE", String.format(AUTO_CLOSE_TEXT, hours));
+                    closed++;
+                }
+                tx.commit();
+            } catch (Exception e) {
+                // 记录写入失败时状态也一起回滚，保证「已关闭」一定有对应的处理记录
+                tx.rollback();
+            }
+        }
+        return closed;
     }
 
     /** AI 分类 + 摘要：有大模型用大模型，否则关键词规则 */
