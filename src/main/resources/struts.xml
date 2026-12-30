@@ -6,12 +6,12 @@
   智服 AI —— Struts 2（6.x，javax / Java EE 8）核心配置
   URL 规则：/命名空间/动作名.action，例如 /user/home.action、/admin/kb_articleSave.action、/api/chat/ask.action
   包结构：
-    cs-default（抽象）  公共：自定义拦截器 + 拦截器栈、全局结果、全局异常映射
-    public   /          登录、注册、退出（不需要登录）
-    user     /user      普通用户页面        userStack  （auth role=USER  + defaultStack）
-    ticket   /ticket    工单详情（三种角色） loginStack （auth role=ANY   + defaultStack）
-    agent    /agent     客服页面            agentStack （auth role=AGENT + defaultStack）
-    admin    /admin     管理员页面          adminStack （auth role=ADMIN + defaultStack）
+    cs-default（抽象）  公共：自定义拦截器（auth 登录角色、csrf 来源校验）+ 拦截器栈、全局结果、全局异常映射
+    public   /          登录、注册、退出（不需要登录） publicStack（csrf + defaultStack）
+    user     /user      普通用户页面        userStack  （csrf + auth role=USER  + defaultStack）
+    ticket   /ticket    工单详情（三种角色） loginStack （csrf + auth role=ANY   + defaultStack）
+    agent    /agent     客服页面            agentStack （csrf + auth role=AGENT + defaultStack）
+    admin    /admin     管理员页面          adminStack （csrf + auth role=ADMIN + defaultStack）
     api-chat /api/chat  用户 Ajax 接口      json 结果
     api-agent/api/agent 客服 Ajax 接口      json 结果
     api-admin/api/admin 管理员 Ajax 接口    json 结果
@@ -35,26 +35,37 @@
         <interceptors>
             <!-- 自定义登录 / 角色拦截器 -->
             <interceptor name="auth" class="com.kmu.cs.interceptor.AuthInterceptor"/>
+            <!-- CSRF：写操作校验 Origin / Referer 来源（规则见 OriginCheck），放在每个栈最前面 -->
+            <interceptor name="csrf" class="com.kmu.cs.interceptor.CsrfInterceptor"/>
+            <!-- 不需要登录的页面（登录、注册）：只做 CSRF 校验 -->
+            <interceptor-stack name="publicStack">
+                <interceptor-ref name="csrf"/>
+                <interceptor-ref name="defaultStack"/>
+            </interceptor-stack>
             <!-- 只要求登录 -->
             <interceptor-stack name="loginStack">
+                <interceptor-ref name="csrf"/>
                 <interceptor-ref name="auth"><param name="role">ANY</param></interceptor-ref>
                 <interceptor-ref name="defaultStack"/>
             </interceptor-stack>
             <interceptor-stack name="userStack">
+                <interceptor-ref name="csrf"/>
                 <interceptor-ref name="auth"><param name="role">USER</param></interceptor-ref>
                 <interceptor-ref name="defaultStack"/>
             </interceptor-stack>
             <interceptor-stack name="agentStack">
+                <interceptor-ref name="csrf"/>
                 <interceptor-ref name="auth"><param name="role">AGENT</param></interceptor-ref>
                 <interceptor-ref name="defaultStack"/>
             </interceptor-stack>
             <interceptor-stack name="adminStack">
+                <interceptor-ref name="csrf"/>
                 <interceptor-ref name="auth"><param name="role">ADMIN</param></interceptor-ref>
                 <interceptor-ref name="defaultStack"/>
             </interceptor-stack>
         </interceptors>
 
-        <default-interceptor-ref name="defaultStack"/>
+        <default-interceptor-ref name="publicStack"/>
 
         <!-- 全局结果：任何 Action 返回这些结果名都会用到 -->
         <global-results>
