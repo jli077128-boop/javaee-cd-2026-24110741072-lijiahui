@@ -152,6 +152,8 @@ final class FakeDaos {
 
         @Override
         public long insert(SysUser u) {
+            if (u.getId() == null) u.setId(rows.keySet().stream().mapToLong(Long::longValue).max().orElse(0) + 1);
+            if (u.getStatus() == null) u.setStatus(1);
             rows.put(u.getId(), u);
             return u.getId();
         }
