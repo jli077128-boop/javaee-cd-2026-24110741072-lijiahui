@@ -18,7 +18,17 @@ public class UserServiceImpl implements UserService {
     private static final String DUMMY_HASH = BCrypt.hashpw("dummy-password", BCrypt.gensalt(10));
 
     private static final String[] COLORS = {"#60a5fa", "#34d399", "#f97316", "#e879f9", "#a3e635", "#38bdf8", "#f472b6", "#fbbf24", "#8b5cf6"};
-    private final UserDao userDao = new UserDaoImpl();
+    private final UserDao userDao;
+
+    /** 生产环境：ServiceFactory 用无参构造器，DAO 为 JDBC 实现 */
+    public UserServiceImpl() {
+        this(new UserDaoImpl());
+    }
+
+    /** 构造器注入 DAO 接口：单元测试可传入手写的假实现，不需要数据库 */
+    public UserServiceImpl(UserDao userDao) {
+        this.userDao = userDao;
+    }
 
     @Override
     public SysUser login(String username, String password) {

@@ -27,9 +27,21 @@ import java.util.Map;
 /** AI 对话：会话列表、消息、提问（先检索知识库，再交给大模型组织语言）、评价、转人工、结束 */
 public class ChatServiceImpl implements ChatService {
 
-    private final ChatSessionDao sessionDao = new ChatSessionDaoImpl();
-    private final ChatMessageDao messageDao = new ChatMessageDaoImpl();
-    private final UserDao userDao = new UserDaoImpl();
+    private final ChatSessionDao sessionDao;
+    private final ChatMessageDao messageDao;
+    private final UserDao userDao;
+
+    /** 生产环境：ServiceFactory 用无参构造器，DAO 为 JDBC 实现 */
+    public ChatServiceImpl() {
+        this(new ChatSessionDaoImpl(), new ChatMessageDaoImpl(), new UserDaoImpl());
+    }
+
+    /** 构造器注入 DAO 接口：单元测试可传入手写的假实现，不需要数据库 */
+    public ChatServiceImpl(ChatSessionDao sessionDao, ChatMessageDao messageDao, UserDao userDao) {
+        this.sessionDao = sessionDao;
+        this.messageDao = messageDao;
+        this.userDao = userDao;
+    }
 
     @Override
     public List<ChatSession> mySessions(Long userId) {

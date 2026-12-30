@@ -30,10 +30,23 @@ import java.util.Map;
 /** 客服工作台：排队队列、接入会话、发消息、AI 推荐回复、客户信息 */
 public class AgentServiceImpl implements AgentService {
 
-    private final ChatSessionDao sessionDao = new ChatSessionDaoImpl();
-    private final ChatMessageDao messageDao = new ChatMessageDaoImpl();
-    private final UserDao userDao = new UserDaoImpl();
-    private final TicketDao ticketDao = new TicketDaoImpl();
+    private final ChatSessionDao sessionDao;
+    private final ChatMessageDao messageDao;
+    private final UserDao userDao;
+    private final TicketDao ticketDao;
+
+    /** 生产环境：ServiceFactory 用无参构造器，DAO 为 JDBC 实现 */
+    public AgentServiceImpl() {
+        this(new ChatSessionDaoImpl(), new ChatMessageDaoImpl(), new UserDaoImpl(), new TicketDaoImpl());
+    }
+
+    /** 构造器注入 DAO 接口：单元测试可传入手写的假实现，不需要数据库 */
+    public AgentServiceImpl(ChatSessionDao sessionDao, ChatMessageDao messageDao, UserDao userDao, TicketDao ticketDao) {
+        this.sessionDao = sessionDao;
+        this.messageDao = messageDao;
+        this.userDao = userDao;
+        this.ticketDao = ticketDao;
+    }
 
     @Override
     public List<Map<String, Object>> queue(Long agentId) {

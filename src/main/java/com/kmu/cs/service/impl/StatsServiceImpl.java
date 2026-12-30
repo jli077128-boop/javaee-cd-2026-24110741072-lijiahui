@@ -24,10 +24,23 @@ import java.util.Map;
 /** 管理员数据看板：全部从数据库实时统计（口径与现代版一致） */
 public class StatsServiceImpl implements StatsService {
 
-    private final ChatSessionDao sessionDao = new ChatSessionDaoImpl();
-    private final TicketDao ticketDao = new TicketDaoImpl();
-    private final ArticleDao articleDao = new ArticleDaoImpl();
-    private final UserDao userDao = new UserDaoImpl();
+    private final ChatSessionDao sessionDao;
+    private final TicketDao ticketDao;
+    private final ArticleDao articleDao;
+    private final UserDao userDao;
+
+    /** 生产环境：ServiceFactory 用无参构造器，DAO 为 JDBC 实现 */
+    public StatsServiceImpl() {
+        this(new ChatSessionDaoImpl(), new TicketDaoImpl(), new ArticleDaoImpl(), new UserDaoImpl());
+    }
+
+    /** 构造器注入 DAO 接口：单元测试可传入手写的假实现，不需要数据库 */
+    public StatsServiceImpl(ChatSessionDao sessionDao, TicketDao ticketDao, ArticleDao articleDao, UserDao userDao) {
+        this.sessionDao = sessionDao;
+        this.ticketDao = ticketDao;
+        this.articleDao = articleDao;
+        this.userDao = userDao;
+    }
 
     @Override
     public Map<String, Object> dashboard() {
