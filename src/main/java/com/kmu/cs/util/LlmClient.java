@@ -19,6 +19,9 @@ import java.util.Properties;
 /**
  * 大模型客户端：调用 OpenAI 兼容的 /chat/completions 接口（DeepSeek、通义千问、Kimi、智谱等都兼容）。
  * llm.properties 里 api-key 为空时 enabled() 返回 false，系统自动改用“知识库关键词匹配”回答。
+ *
+ * 配置优先级：环境变量 CS_LLM_BASE_URL / CS_LLM_API_KEY / CS_LLM_MODEL &gt; llm.properties。
+ * 和数据库密码（CS_DB_*）同一个做法：key 只放在部署机器的环境变量里，不写进仓库里的配置文件，避免误提交。
  */
 public final class LlmClient {
 
@@ -34,13 +37,19 @@ public final class LlmClient {
             if (in != null) p.load(new InputStreamReader(in, StandardCharsets.UTF_8));
         } catch (Exception ignored) {
         }
-        BASE_URL = p.getProperty("llm.base-url", "").trim().replaceAll("/+$", "");
-        API_KEY = p.getProperty("llm.api-key", "").trim();
-        MODEL = p.getProperty("llm.model", "deepseek-chat").trim();
+        BASE_URL = pick(System.getenv("CS_LLM_BASE_URL"), p.getProperty("llm.base-url", "")).replaceAll("/+$", "");
+        API_KEY = pick(System.getenv("CS_LLM_API_KEY"), p.getProperty("llm.api-key", ""));
+        MODEL = pick(System.getenv("CS_LLM_MODEL"), p.getProperty("llm.model", "deepseek-chat"));
         TIMEOUT = Integer.parseInt(p.getProperty("llm.timeout-seconds", "30").trim());
     }
 
     private LlmClient() {
+    }
+
+    /** 环境变量非空就用环境变量，否则用配置文件里的值 */
+    static String pick(String env, String prop) {
+        if (env != null && !env.isBlank()) return env.trim();
+        return prop == null ? "" : prop.trim();
     }
 
     public static boolean enabled() {
@@ -49,8 +58,17 @@ public final class LlmClient {
 
     /** 一次性返回完整回答；messages 形如 [{role:system,content:..},{role:user,content:..}] */
     public static String chat(List<Map<String, String>> messages) throws Exception {
+        return chat(BASE_URL, API_KEY, MODEL, TIMEOUT, messages);
+    }
+
+    /**
+     * 实际发请求的方法，地址、key、超时都作为参数传入，单元测试可以指向本机的假服务。
+     * 非 200、超时、返回格式不对都会抛异常，由调用方（ChatServiceImpl.answer）退回知识库答案。
+     */
+    static String chat(String baseUrl, String apiKey, String model, int timeoutSeconds,
+                       List<Map<String, String>> messages) throws Exception {
         JsonObject body = new JsonObject();
-        body.addProperty("model", MODEL);
+        body.addProperty("model", model);
         body.addProperty("temperature", 0.5);
         JsonArray arr = new JsonArray();
         for (Map<String, String> m : messages) {
@@ -60,10 +78,10 @@ public final class LlmClient {
             arr.add(o);
         }
         body.add("messages", arr);
-        HttpRequest req = HttpRequest.newBuilder(URI.create(BASE_URL + "/chat/completions"))
-                .timeout(Duration.ofSeconds(TIMEOUT))
+        HttpRequest req = HttpRequest.newBuilder(URI.create(baseUrl + "/chat/completions"))
+                .timeout(Duration.ofSeconds(timeoutSeconds))
                 .header("Content-Type", "application/json")
-                .header("Authorization", "Bearer " + API_KEY)
+                .header("Authorization", "Bearer " + apiKey)
                 .POST(HttpRequest.BodyPublishers.ofString(body.toString(), StandardCharsets.UTF_8))
                 .build();
         HttpResponse<String> resp = HTTP.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
