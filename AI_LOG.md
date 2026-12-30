@@ -133,7 +133,37 @@ AI 给出的方案与本项目实际采用的写法：
 
 3. **编程式**：需要查库的「账号已被注册」留在 `RegisterAction.validate()`；带日期区间的管理员工单筛选用 `validateExecute()`；批量新增 `AdminKbBatchAction.validate()` 按行下标 `articles[i].xxx` 加字段错误。
 
-评语中举例的 `@RequiredFieldValidator` 注解写法**本项目没有使用**：`TicketAction` 只是工单详情页的操作入口，字段校验在 Service 层（状态机、remark 必填）完成；全项目统一用 XML + `validate()`，避免注解与 XML 两套风格混用。对应测试：e2e「校验：fieldexpression（OGNL）两次密码不一致」及 TC-VAL-01 ~ 17。
+4. **注解式**（2026-12-30 起，`fd27241`，AI_LOG #16）：第 2 轮回应时写的是「全项目统一用 XML + `validate()`，没用注解」；之后查缺补漏按评分要点把**提交工单**改成注解式（评语举例的是 `TicketAction`，但该类只是详情页操作入口，真正接收表单的是 `TicketCreateAction`）。实际代码（`execute()` 上）：
+
+```java
+@Validations(
+        requiredStrings = @RequiredStringValidator(fieldName = "title", message = "请填写问题标题"),
+        stringLengthFields = {
+                @StringLengthFieldValidator(fieldName = "title", maxLength = "100", message = "标题不能超过 ${maxLength} 个字"),
+                @StringLengthFieldValidator(fieldName = "content", maxLength = "2000", trim = false,
+                        message = "问题描述不能超过 ${maxLength} 个字")
+        },
+        fieldExpressions = {
+                @FieldExpressionValidator(fieldName = "category",
+                        expression = "category == null || category == '' || categories.contains(category)",
+                        message = "问题分类不正确，请从下拉框中选择"),
+                @FieldExpressionValidator(fieldName = "priority",
+                        expression = "priority == null || priority == '' || priorities.containsKey(priority)",
+                        message = "紧急程度不正确，请从下拉框中选择")
+        })
+public String execute() { … }
+```
+
+   约束写在类注释里：ModelDriven 时 fieldName 不加 `ticket.` 前缀；`input()` 打开表单不触发校验；`TicketServiceImpl.doCreate` 保留同样的检查作为兜底（Service 还会被客服建单等非表单入口调用）。对应 e2e「注解校验」7 项。
+
+#### 自定义校验器（第 3 轮评语补充）
+
+评语建议补 `@CustomValidator` 的实现过程与校验规则文件。**本项目没有写自定义校验器**，也就没有对应的生成记录，这里如实说明原因而不补造：
+
+- 自定义校验器（继承 `FieldValidatorSupport`，在 `validators.xml` 注册后用 `@CustomValidator(type=…)` 或 XML `<field-validator type=…>` 引用）适合「多个 Action 重复使用的同一条规则」。本项目的字段规则都能用内置校验器表达：必填 / 长度 / 正则用 `requiredstring`、`stringlength`、`regex`，跨字段与字典检查用 `fieldexpression`（OGNL）。
+- 需要查数据库的规则（账号是否已注册、分类是否存在）放在 `validate()` 与 Service 层：校验器里查库会绕过 Service 的事务与缓存，也不便单元测试。
+- 校验规则文件实际只有一个：`src/main/resources/com/kmu/cs/action/RegisterAction-validation.xml`（上面第 1、2 点）；工单表单用注解（第 4 点）；其余用 `validate()`（第 3 点）。
+
 
 本人在重构中的取舍：没有引入 Spring 做依赖注入（课程未讲，用 `ServiceFactory` 单例代替）；Struts 7 是 jakarta 命名空间，不符合 Tomcat 9 基线，选 6.12.0。
 
