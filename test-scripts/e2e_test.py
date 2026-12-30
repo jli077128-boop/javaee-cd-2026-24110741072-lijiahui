@@ -381,6 +381,18 @@ check("ModelDriven：模型 title 预填为会话标题", re.search(r'name="titl
 check("ModelDriven：s:select 生成分类 / 优先级选项", '<option value="URGENT">紧急</option>' in r.text and '<option value="退款售后">退款售后</option>' in r.text, "")
 r = user.post(BASE + "/user/ticketSave.action", data={"title": "", "content": "ModelDriven 回显测试内容", "priority": "HIGH"})
 check("ModelDriven：标题为空 → actionerror + 回显 content / priority", "请填写问题标题" in r.text and "ModelDriven 回显测试内容" in r.text and '<option value="HIGH" selected="selected">' in r.text, r.text[:200] if bad_page(r.text) else "")
+# 6.1) 注解式校验（TicketCreateAction.execute 上的 @Validations）
+r = page(user, "/user/ticketNew.action", "提交工单", "注解校验：打开表单（method=input）不触发校验")
+check("注解校验：打开表单不显示字段错误", "填写的信息有误" not in r.text, "")
+for nm, data, msg in [
+    ("标题全是空格 → requiredstring(trim)", {"title": "   ", "content": "x"}, "请填写问题标题"),
+    ("标题 101 字 → stringlength", {"title": "长" * 101}, "标题不能超过 100 个字"),
+    ("描述 2001 字 → stringlength", {"title": "描述超长", "content": "字" * 2001}, "问题描述不能超过 2000 个字"),
+    ("篡改分类 → fieldexpression", {"title": "篡改分类", "category": "不存在的分类"}, "问题分类不正确"),
+    ("篡改优先级 → fieldexpression", {"title": "篡改优先级", "priority": "SUPER"}, "紧急程度不正确"),
+]:
+    r = user.post(BASE + "/user/ticketSave.action", data=data, allow_redirects=False)
+    check("注解校验：" + nm, r.status_code == 200 and msg in r.text and "填写的信息有误" in r.text and not bad_page(r.text), (r.status_code, r.text[:200]))
 r = user.post(BASE + "/user/ticketSave.action", data={"title": "ModelDriven 提交测试", "content": "字段直接注入 Ticket 模型", "category": "技术支持", "priority": "LOW", "status": "CLOSED", "userId": "1"}, allow_redirects=False)
 loc = r.headers.get("Location", "")
 check("ModelDriven：提交成功 → redirectAction 工单详情", r.status_code == 302 and "/ticket/detail.action?id=" in loc, (r.status_code, loc))
