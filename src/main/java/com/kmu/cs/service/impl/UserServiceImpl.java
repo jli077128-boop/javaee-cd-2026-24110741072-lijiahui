@@ -5,11 +5,15 @@ import com.kmu.cs.dao.impl.UserDaoImpl;
 import com.kmu.cs.entity.SysUser;
 import com.kmu.cs.service.UserService;
 import com.kmu.cs.util.BizException;
+import com.kmu.cs.util.LoginGuard;
 import org.mindrot.jbcrypt.BCrypt;
 
 import java.util.List;
 
 public class UserServiceImpl implements UserService {
+
+    /** 连续输错 5 次锁定 15 分钟（规则说明见 LoginGuard） */
+    static final LoginGuard LOGIN_GUARD = new LoginGuard(5, 15 * 60_000L, System::currentTimeMillis);
 
     private static final String[] COLORS = {"#60a5fa", "#34d399", "#f97316", "#e879f9", "#a3e635", "#38bdf8", "#f472b6", "#fbbf24", "#8b5cf6"};
     private final UserDao userDao = new UserDaoImpl();
@@ -17,9 +21,17 @@ public class UserServiceImpl implements UserService {
     @Override
     public SysUser login(String username, String password) {
         if (username == null || username.isBlank() || password == null || password.isEmpty()) throw new BizException("请输入账号和密码");
+        // 锁定期间直接拒绝、不再校验密码：这段时间里的猜测全部无效，暴力破解速度被压到每 15 分钟 5 次
+        int locked = LOGIN_GUARD.lockedMinutesLeft(username);
+        if (locked > 0) throw new BizException("密码错误次数过多，账号已临时锁定，请 " + locked + " 分钟后再试");
         SysUser u = userDao.findByUsername(username.trim());
         // BCrypt.checkpw 兼容现代版生成的 $2a$10$ 密文
-        if (u == null || !BCrypt.checkpw(password, u.getPassword())) throw new BizException("账号或密码错误");
+        if (u == null || !BCrypt.checkpw(password, u.getPassword())) {
+            int left = LOGIN_GUARD.recordFailure(username);
+            if (left == 0) throw new BizException("密码错误次数过多，账号已临时锁定，请 " + LOGIN_GUARD.getLockMinutes() + " 分钟后再试");
+            throw new BizException(left <= 2 ? "账号或密码错误（再错 " + left + " 次将锁定 " + LOGIN_GUARD.getLockMinutes() + " 分钟）" : "账号或密码错误");
+        }
+        LOGIN_GUARD.recordSuccess(username);
         if (u.getStatus() == null || u.getStatus() != 1) throw new BizException("账号已被禁用，请联系管理员");
         return u;
     }
@@ -76,8 +88,10 @@ public class UserServiceImpl implements UserService {
 
     @Override
     public void resetPassword(Long id) {
-        if (userDao.findById(id) == null) throw new BizException("用户不存在");
+        SysUser u = userDao.findById(id);
+        if (u == null) throw new BizException("用户不存在");
         userDao.updatePassword(id, BCrypt.hashpw("123456", BCrypt.gensalt(10)));
+        LOGIN_GUARD.recordSuccess(u.getUsername()); // 管理员重置密码同时解除锁定，用户不用干等 15 分钟
     }
 
     @Override
