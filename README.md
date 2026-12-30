@@ -451,7 +451,7 @@ llm.model=deepseek-chat
 
 `test-scripts/` 中是自动化测试（Python 3 + `requests`、`websocket-client`、`playwright`；`ui_test.py` 默认使用 `/usr/bin/chromium`，可用环境变量 `CHROMIUM` 指定）：
 
-- `e2e_test.py`：214 项 HTTP + WebSocket 测试（2026-12-30 实测 214 / 214；另有 `mvn test` 单元测试 33 项） —— 原有业务全流程（三种角色、AI 问答、工单流转、转人工实时聊天、知识库 / 用户 / 工单管理），以及 Struts 专项：拦截器登录跳转与回跳、403 forbidden、注册字段校验、DateConverter 合法 / 非法日期、`List<KbArticle>` 批量保存与校验、ModelDriven 回显与防篡改、注解式校验、OGNL 页面、json 结果、excludePattern；安全专项（CSRF 来源校验、WebSocket 跨站劫持、登录失败锁定）；异常分支专项（工单分配 / 状态 / 备注的拒绝路径、会话越权、账号与知识库校验）。
+- `e2e_test.py`：214 项 HTTP + WebSocket 测试（2026-12-30 实测 214 / 214；另有 `mvn test` 单元测试 35 项） —— 原有业务全流程（三种角色、AI 问答、工单流转、转人工实时聊天、知识库 / 用户 / 工单管理），以及 Struts 专项：拦截器登录跳转与回跳、403 forbidden、注册字段校验、DateConverter 合法 / 非法日期、`List<KbArticle>` 批量保存与校验、ModelDriven 回显与防篡改、注解式校验、OGNL 页面、json 结果、excludePattern；安全专项（CSRF 来源校验、WebSocket 跨站劫持、登录失败锁定）；异常分支专项（工单分配 / 状态 / 备注的拒绝路径、会话越权、账号与知识库校验）。
 - `ui_test.py`：25 项真实浏览器测试并截图（`screenshots/01~21`）。
 
 运行方法：`python3 test-scripts/e2e_test.py http://localhost:8080/cs`（需先部署好应用并导入演示数据）。
