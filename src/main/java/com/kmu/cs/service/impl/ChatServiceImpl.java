@@ -86,7 +86,10 @@ public class ChatServiceImpl implements ChatService {
         return out;
     }
 
-    /** 沿用用户自己的进行中会话；没有、不是本人的或已结束的，新建一个 AI 会话（标题取问题前 20 字） */
+    /**
+     * 沿用用户自己的进行中会话；没带 sessionId 或会话已结束时新建一个 AI 会话（标题取问题前 20 字）。
+     * 带了别人的 sessionId 时 ownSession 直接抛「会话不存在」，不会新建，也不暴露该会话是否存在。
+     */
     private ChatSession sessionFor(Long userId, Long sessionId, String q) {
         ChatSession s = sessionId == null ? null : ownSession(userId, sessionId);
         if (s != null && !"ENDED".equals(s.getStatus())) return s;
