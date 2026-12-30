@@ -61,54 +61,19 @@ public class ChatServiceImpl implements ChatService {
         String q = question.trim();
         if (q.length() > 500) q = q.substring(0, 500);
 
-        // 1. 没有会话（或会话已结束）就新建一个
-        ChatSession s = sessionId == null ? null : ownSession(userId, sessionId);
-        if (s == null || "ENDED".equals(s.getStatus())) {
-            s = new ChatSession();
-            s.setUserId(userId);
-            s.setTitle(q.length() > 20 ? q.substring(0, 20) : q);
-            s.setMode("AI");
-            s.setStatus("ACTIVE");
-            s.setAiSolved(1);
-            s.setId(sessionDao.insert(s));
-        }
+        ChatSession s = sessionFor(userId, sessionId, q);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("sessionId", s.getId());
+        if ("HUMAN".equals(s.getMode())) return forwardToAgent(s, userId, q, out);
 
-        // 2. 人工模式：保存消息并通过 WebSocket 推给客服，不走 AI
-        if ("HUMAN".equals(s.getMode())) {
-            ChatMessage m = saveMsg(s.getId(), "USER", userId, q);
-            if (s.getAgentId() != null) ChatHub.sendTo(s.getAgentId(), ChatHub.msgEvent(m));
-            else ChatHub.broadcastToAgents(Map.of("type", "queue"));
-            out.put("human", true);
-            out.put("userMsgId", m.getId());
-            out.put("time", m.getTime());
-            return out;
-        }
-
-        // 3. AI 模式：先取历史（不含本次问题），再保存用户消息
+        // AI 模式：先取历史（不含本次问题）再保存用户消息，否则大模型会看到两遍本次问题
         List<ChatMessage> history = messageDao.lastN(s.getId(), 10);
         ChatMessage um = saveMsg(s.getId(), "USER", userId, q);
-
-        // 4. 检索知识库
         List<KbArticle> hits = ServiceFactory.knowledge().search(q, 3);
         if (!hits.isEmpty()) ServiceFactory.knowledge().hit(hits.get(0).getId());
-
-        String answer = null;
-        if (LlmClient.enabled()) {
-            try {
-                answer = LlmClient.chat(buildPrompt(history, q, hits));
-            } catch (Exception e) {
-                System.err.println("调用大模型失败，改用知识库回答：" + e.getMessage());
-            }
-        }
-        if (answer == null || answer.isBlank()) {
-            // 5. 没配大模型（或调用失败）：直接用知识库答案
-            answer = hits.isEmpty() ? Rules.DEFAULT_REPLY
-                    : "关于「" + hits.get(0).getQuestion() + "」，为您找到以下答案：\n\n" + hits.get(0).getAnswer()
-                    + "\n\n如果还没解决，可以点击 **转人工** 或 **生成工单**。";
-        }
+        String answer = answer(history, q, hits);
         ChatMessage am = saveMsg(s.getId(), "AI", null, answer);
+
         out.put("human", false);
         out.put("userMsgId", um.getId());
         out.put("msgId", am.getId());
@@ -119,6 +84,49 @@ public class ChatServiceImpl implements ChatService {
         out.put("title", s.getTitle());
         out.put("llm", LlmClient.enabled());
         return out;
+    }
+
+    /** 沿用用户自己的进行中会话；没有、不是本人的或已结束的，新建一个 AI 会话（标题取问题前 20 字） */
+    private ChatSession sessionFor(Long userId, Long sessionId, String q) {
+        ChatSession s = sessionId == null ? null : ownSession(userId, sessionId);
+        if (s != null && !"ENDED".equals(s.getStatus())) return s;
+        s = new ChatSession();
+        s.setUserId(userId);
+        s.setTitle(q.length() > 20 ? q.substring(0, 20) : q);
+        s.setMode("AI");
+        s.setStatus("ACTIVE");
+        s.setAiSolved(1);
+        s.setId(sessionDao.insert(s));
+        return s;
+    }
+
+    /** 人工模式：保存消息并通过 WebSocket 推给接入的客服；还在排队时通知所有客服刷新队列，不走 AI */
+    private Map<String, Object> forwardToAgent(ChatSession s, Long userId, String q, Map<String, Object> out) {
+        ChatMessage m = saveMsg(s.getId(), "USER", userId, q);
+        if (s.getAgentId() != null) ChatHub.sendTo(s.getAgentId(), ChatHub.msgEvent(m));
+        else ChatHub.broadcastToAgents(Map.of("type", "queue"));
+        out.put("human", true);
+        out.put("userMsgId", m.getId());
+        out.put("time", m.getTime());
+        return out;
+    }
+
+    /**
+     * 生成回答：配置了大模型就把知识库命中结果作为参考资料交给大模型；
+     * 没配置或调用失败（超时、欠费）时退回知识库原文，保证离线也能演示，AI 不可用不影响主流程。
+     */
+    private String answer(List<ChatMessage> history, String q, List<KbArticle> hits) {
+        if (LlmClient.enabled()) {
+            try {
+                String a = LlmClient.chat(buildPrompt(history, q, hits));
+                if (a != null && !a.isBlank()) return a;
+            } catch (Exception e) {
+                System.err.println("调用大模型失败，改用知识库回答：" + e.getMessage());
+            }
+        }
+        return hits.isEmpty() ? Rules.DEFAULT_REPLY
+                : "关于「" + hits.get(0).getQuestion() + "」，为您找到以下答案：\n\n" + hits.get(0).getAnswer()
+                + "\n\n如果还没解决，可以点击 **转人工** 或 **生成工单**。";
     }
 
     private List<Map<String, String>> buildPrompt(List<ChatMessage> history, String q, List<KbArticle> hits) {
