@@ -295,6 +295,22 @@ location = /cs/health.jsp {
 - 报错位置在 `WITH PARSER ngram` 附近：数据库不是 MySQL 5.7.6+ / 8.x（例如 MariaDB 或很旧的 MySQL）。`init.sql` 从 V3 起给知识库建了中文全文索引，需要 MySQL 8（课程基线）。用 `SELECT VERSION();` 确认版本后改装 MySQL 8。
 - 旧库升级：不要删库，按 `db/migration/CHANGELOG.md` 顺序执行 `V2`、`V3` 脚本；`V3` 开头的 `SELECT` 如果查出数据，说明工单表里有不在枚举内的状态值，先改正再执行 `ALTER`。
 
+### 9.12 经 Nginx 反向代理后提交表单返回 403、实时聊天退回轮询
+
+2026-12-30 起系统校验写操作的来源（CSRF 防护，架构 ADR-06）：请求头 `Origin` / `Referer` 必须与 `Host` 一致。Nginx 默认把 `Host` 改成 `proxy_pass` 里的地址，会导致所有表单提交返回 403；WebSocket 还需要转发 `Upgrade` 头，否则前端退回每 2.5 秒轮询一次。
+
+```nginx
+location /cs/ {
+    proxy_pass http://127.0.0.1:8080;
+    proxy_set_header Host $host:$server_port;     # 保留浏览器访问的域名和端口，来源校验才能通过
+    proxy_http_version 1.1;                       # 以下三行：WebSocket（/cs/ws/chat）
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+}
+```
+
+改不了 Nginx 时，可以给 Tomcat 设环境变量白名单：`CS_ALLOWED_ORIGINS=cs.example.com,124.220.4.69:8080`（逗号分隔，写浏览器地址栏里的域名或 IP:端口）。
+
 ## 10. 停止与更新
 
 ```bash
