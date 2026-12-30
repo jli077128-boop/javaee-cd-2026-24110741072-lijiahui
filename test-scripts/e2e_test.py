@@ -107,6 +107,17 @@ check("注册后登录页自动填入账号（#parameters.u）", 'value="' + new
 s, r = login(newu, "abc123")
 check("新用户登录 → /user/home.action", r.status_code == 302 and r.headers["Location"].endswith("/user/home.action"), r.headers.get("Location"))
 
+# 登录失败次数限制（#19）：用刚注册的账号，避免锁住演示账号
+for i in range(4):
+    _, r = login(newu, "wrong-pass")
+check("登录限流：第 4 次输错提示剩余次数", "再错 1 次将锁定 15 分钟" in r.text, r.text[:200])
+_, r = login(newu, "wrong-pass")
+check("登录限流：第 5 次输错 → 锁定", "账号已临时锁定" in r.text, r.text[:200])
+_, r = login(newu, "abc123")
+check("登录限流：锁定期间密码正确也不能登录", r.status_code == 200 and "请 15 分钟后再试" in r.text, (r.status_code, r.text[:200]))
+_, r = login("user02")
+check("登录限流：其他账号不受影响", r.status_code == 302, r.status_code)
+
 # ---------------- 用户端 ----------------
 user, r = login("user01")
 check("user01 登录 → /user/home.action", r.status_code == 302 and r.headers["Location"].endswith("/user/home.action"), r.headers.get("Location"))
