@@ -24,10 +24,7 @@ public class RegisterAction extends BaseAction {
     @Override
     public void validate() {
         if (user == null) return;
-        String pwd = user.getPassword();
-        if (pwd != null && !pwd.isEmpty() && confirm != null && !confirm.isEmpty() && !pwd.equals(confirm)) {
-            addFieldError("confirm", getText("register.confirm.mismatch"));
-        }
+        // 两次密码是否一致已改为 RegisterAction-validation.xml 中的 fieldexpression（OGNL 表达式校验）
         String name = trim(user.getUsername());
         if (name != null && name.matches("^[A-Za-z0-9_]{4,20}$") && !hasFieldErrors()
                 && ServiceFactory.user().list(null, name).stream().anyMatch(u -> name.equalsIgnoreCase(u.getUsername()))) {

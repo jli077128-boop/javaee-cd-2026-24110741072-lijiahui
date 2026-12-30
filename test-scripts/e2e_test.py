@@ -300,7 +300,7 @@ check("校验：出错后回显已填账号（域模型 user.username）", re.se
 r = v.post(BASE + "/register.action", data={"user.username": "", "user.password": "", "confirm": ""})
 check("校验：必填项为空", "请填写账号" in r.text and "请填写密码" in r.text, "")
 r = v.post(BASE + "/register.action", data={"user.username": "goodname1", "user.password": "abc123", "confirm": "abc999"})
-check("校验：validate() 两次密码不一致", "两次输入的密码不一致" in r.text, "")
+check("校验：fieldexpression（OGNL）两次密码不一致", "两次输入的密码不一致" in r.text, "")
 r = v.post(BASE + "/register.action", data={"user.username": "user01", "user.password": "abc123", "confirm": "abc123"})
 check("校验：validate() 账号已被注册", "该账号已被注册" in r.text, "")
 r = v.get(BASE + "/registerForm.action")

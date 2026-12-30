@@ -44,9 +44,15 @@
         </field-validator>
     </field>
     <field name="confirm">
-        <field-validator type="requiredstring">
+        <field-validator type="requiredstring" short-circuit="true">
             <param name="trim">false</param>
             <message>请再次输入密码</message>
+        </field-validator>
+        <!-- OGNL 表达式校验（第 2 轮评语整改）：表达式在值栈上求值，结果为 false 时给 confirm 字段加错误。
+             user.password 为空时由上面的 requiredstring 报错，这里不重复报。 -->
+        <field-validator type="fieldexpression">
+            <param name="expression"><![CDATA[user.password == null || user.password.isEmpty() || confirm.equals(user.password)]]></param>
+            <message key="register.confirm.mismatch"/>
         </field-validator>
     </field>
 </validators>
