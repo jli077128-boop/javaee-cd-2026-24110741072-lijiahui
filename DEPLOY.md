@@ -139,7 +139,7 @@ bash deploy/verify.sh http://localhost:8080/cs
 ```
 - 8080 被占用：`APP_PORT=8090 docker compose up -d`，访问 `http://<IP>:8090/cs/`。
 - 重置数据：`docker compose down -v`（会删除数据卷）后重新 `up`。
-- 实测（2026-12-30，作者 Windows 电脑）：`docker compose up -d --build` 首次构建约 9 分钟（拉镜像 + Maven 下载依赖），`cs-mysql` healthy 后 `cs-app` 启动；用 8090 端口访问正常，`health.jsp` 为 UP；`docker compose down -v` 后重新 `up -d` 会重新执行 `db/init.sql`，中文正常。
+- 实测（2026-12-30，作者 Windows 电脑）：`docker compose up -d --build` 首次构建约 9 分钟（拉镜像 + Maven 下载依赖），`cs-mysql` healthy 后 `cs-app` 启动；用 8090 端口访问正常，`health.jsp` 为 UP；`docker compose down -v` 后重新 `up -d` 会重新执行 `db/init.sql`。首次实测发现数据库中文乱码（D12：镜像自动执行脚本时客户端按 latin1），`init.sql` 首行已加 `SET NAMES utf8mb4;`；**以前用旧脚本建过库的，执行 `docker compose down -v` 清掉数据卷再 `up -d`**。
 - 首次拉取 `mysql:8.4` 若报 `failed to resolve reference ... EOF`，是访问 Docker Hub 的网络问题，重试或配置镜像加速后再执行。
 - 通过映射端口访问 `health.jsp` 只返回 `status`（请求来自 Docker 网桥，不算本机，属预期）；排查时看 `docker compose logs app`。
 
