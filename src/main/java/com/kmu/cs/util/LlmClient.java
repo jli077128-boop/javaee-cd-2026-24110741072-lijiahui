@@ -15,6 +15,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import java.util.concurrent.Semaphore;
 
 /**
  * 大模型客户端：调用 OpenAI 兼容的 /chat/completions 接口（DeepSeek、通义千问、Kimi、智谱等都兼容）。
@@ -22,6 +23,10 @@ import java.util.Properties;
  *
  * 配置优先级：环境变量 CS_LLM_BASE_URL / CS_LLM_API_KEY / CS_LLM_MODEL &gt; llm.properties。
  * 和数据库密码（CS_DB_*）同一个做法：key 只放在部署机器的环境变量里，不写进仓库里的配置文件，避免误提交。
+ *
+ * 限流（架构设计说明书 5.1 第 2 项）：调用是同步的，等待期间占着一个 Tomcat 线程。同时调用数超过
+ * CS_LLM_MAX_CONCURRENT（默认 20）时不排队，直接抛 {@link BusyException}，调用方退回知识库答案；
+ * 超时默认 10 秒（CS_LLM_TIMEOUT_SECONDS 或 llm.timeout-seconds）。这样外部接口再慢，也只会占住 20 个线程。
  */
 public final class LlmClient {
 
@@ -29,6 +34,7 @@ public final class LlmClient {
     private static final String API_KEY;
     private static final String MODEL;
     private static final int TIMEOUT;
+    private static final Semaphore PERMITS;
     private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
 
     static {
@@ -40,7 +46,8 @@ public final class LlmClient {
         BASE_URL = pick(System.getenv("CS_LLM_BASE_URL"), p.getProperty("llm.base-url", "")).replaceAll("/+$", "");
         API_KEY = pick(System.getenv("CS_LLM_API_KEY"), p.getProperty("llm.api-key", ""));
         MODEL = pick(System.getenv("CS_LLM_MODEL"), p.getProperty("llm.model", "deepseek-chat"));
-        TIMEOUT = Integer.parseInt(p.getProperty("llm.timeout-seconds", "30").trim());
+        TIMEOUT = Integer.parseInt(pick(System.getenv("CS_LLM_TIMEOUT_SECONDS"), p.getProperty("llm.timeout-seconds", "10")));
+        PERMITS = new Semaphore(Integer.parseInt(pick(System.getenv("CS_LLM_MAX_CONCURRENT"), p.getProperty("llm.max-concurrent", "20"))));
     }
 
     private LlmClient() {
@@ -58,7 +65,25 @@ public final class LlmClient {
 
     /** 一次性返回完整回答；messages 形如 [{role:system,content:..},{role:user,content:..}] */
     public static String chat(List<Map<String, String>> messages) throws Exception {
-        return chat(BASE_URL, API_KEY, MODEL, TIMEOUT, messages);
+        return chat(PERMITS, BASE_URL, API_KEY, MODEL, TIMEOUT, messages);
+    }
+
+    /** 同时调用已达上限：不排队，让调用方马上退回知识库答案 */
+    public static final class BusyException extends RuntimeException {
+        BusyException() {
+            super("大模型同时调用数已达上限，本次改用知识库回答");
+        }
+    }
+
+    /** 先拿许可再发请求；拿不到立即抛 BusyException，请求结束（成功、报错、超时）都归还许可 */
+    static String chat(Semaphore permits, String baseUrl, String apiKey, String model, int timeoutSeconds,
+                       List<Map<String, String>> messages) throws Exception {
+        if (!permits.tryAcquire()) throw new BusyException();
+        try {
+            return chat(baseUrl, apiKey, model, timeoutSeconds, messages);
+        } finally {
+            permits.release();
+        }
     }
 
     /**
