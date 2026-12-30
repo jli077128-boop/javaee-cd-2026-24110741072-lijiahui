@@ -108,6 +108,23 @@ final class FakeDaos {
 
         @Override
         public Map<String, Long> groupByCategory() { return Map.of(); }
+
+        @Override
+        public List<Long> listResolvedIdsBefore(java.time.LocalDateTime cutoff) {
+            return rows.values().stream()
+                    .filter(t -> "RESOLVED".equals(t.getStatus()) && t.getUpdateTime() != null && t.getUpdateTime().isBefore(cutoff))
+                    .map(Ticket::getId).collect(Collectors.toList());
+        }
+
+        @Override
+        public int closeIfResolvedBefore(Long id, java.time.LocalDateTime cutoff, java.time.LocalDateTime now) {
+            Ticket t = rows.get(id);
+            if (t == null || !"RESOLVED".equals(t.getStatus()) || t.getUpdateTime() == null || !t.getUpdateTime().isBefore(cutoff)) return 0;
+            t.setStatus("CLOSED");
+            t.setUpdateTime(now);
+            updates++;
+            return 1;
+        }
     }
 
     static final class Records implements TicketRecordDao {

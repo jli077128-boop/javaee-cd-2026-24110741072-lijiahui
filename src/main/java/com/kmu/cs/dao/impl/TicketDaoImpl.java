@@ -4,6 +4,7 @@ import com.kmu.cs.dao.BaseDao;
 import com.kmu.cs.dao.TicketDao;
 import com.kmu.cs.entity.Ticket;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -108,5 +109,15 @@ public class TicketDaoImpl extends BaseDao implements TicketDao {
         Map<String, Long> m = new LinkedHashMap<>();
         query("SELECT IFNULL(category,'其他'), COUNT(*) c FROM ticket GROUP BY IFNULL(category,'其他') ORDER BY c DESC", rs -> m.put(rs.getString(1), rs.getLong(2)));
         return m;
+    }
+
+    @Override
+    public List<Long> listResolvedIdsBefore(LocalDateTime cutoff) {
+        return query("SELECT id FROM ticket WHERE status = 'RESOLVED' AND update_time < ? ORDER BY id", rs -> rs.getLong("id"), cutoff);
+    }
+
+    @Override
+    public int closeIfResolvedBefore(Long id, LocalDateTime cutoff, LocalDateTime now) {
+        return update("UPDATE ticket SET status = 'CLOSED', update_time = ? WHERE id = ? AND status = 'RESOLVED' AND update_time < ?", now, id, cutoff);
     }
 }
