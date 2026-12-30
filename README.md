@@ -20,7 +20,7 @@
 | [docs/需求/](docs/需求/) | [需求规格说明书](docs/需求/需求规格说明书.md)（边界、角色、用例、功能与非功能需求、验收标准） |
 | [docs/设计/](docs/设计/) | [架构设计说明书](docs/设计/架构设计说明书.md)（分层图、模块、部署图、ADR）· [数据库设计说明书](docs/设计/数据库设计说明书.md) · [接口清单](docs/设计/接口清单.md) |
 | [docs/测试/](docs/测试/) | [测试用例集](docs/测试/测试用例集.md) · [测试报告](docs/测试/测试报告.md) · [缺陷登记与回归记录](docs/测试/缺陷登记与回归记录.md) · [安全自查表](docs/测试/安全自查表.md) · 配对部署证据 |
-| [docs/评审/](docs/评审/) | [第 1 轮评语回应](docs/评审/第1轮评语回应.md) · [架构评审记录](docs/评审/架构评审记录.md) · [整改计划](docs/评审/整改计划.md) |
+| [docs/评审/](docs/评审/) | [第 1 轮评语回应](docs/评审/第1轮评语回应.md) · [第 2 轮评语回应](docs/评审/第2轮评语回应.md) · [查缺补漏记录](docs/评审/查缺补漏记录.md) · [架构评审记录](docs/评审/架构评审记录.md) · [整改计划](docs/评审/整改计划.md) |
 | [docs/答辩/](docs/答辩/) | [演示脚本](docs/答辩/演示脚本.md) · [AI 使用说明](docs/答辩/AI使用说明.md) · [答辩 PPT](docs/答辩/答辩PPT.pptx) |
 | [docs/工程总结报告.md](docs/工程总结报告.md) | 工程总结报告 |
 | [DEPLOY.md](DEPLOY.md) | 部署说明（Ubuntu / Windows / Docker，常见问题） |
@@ -332,9 +332,10 @@ hostname -I                                      # 查虚拟机 IP
 | **01_strutsParams ③**：`ModelDriven<T>` | `action/TicketCreateAction.java`（`implements ModelDriven<Ticket>`）、`user/ticket-new.jsp`（字段直接写 `title`、`content`、`category`、`priority`、`sessionId`） | 用户 → 提交工单（或在 AI 对话里点“生成工单”自动带出会话标题）；标题留空提交看回显 |
 | **03_strutsParams**：批量参数 `List<T>`（customerBatch.jsp） | `action/AdminKbBatchAction.java`（`List<KbArticle> articles`）、`admin/kb-batch.jsp`（`articles[0].question`、`articles[1].answer` …，可“再加一行”） | 管理员 → 知识库管理 → **批量新增**，填两三行一起保存；某行缺答案时看“第 N 行”错误提示 |
 | **02_strutsRegist**：输入校验（`validate()` + `Action-validation.xml`）、`input` 结果、`<s:fielderror>`/`<s:actionerror>` | `resources/com/kmu/cs/action/RegisterAction-validation.xml`（requiredstring / regex / stringlength）、`RegisterAction.validate()`（两次密码一致、账号已存在）、`register.jsp`；另有 `AdminTicketAction.validateExecute()`、`AdminKbBatchAction.validate()`；错误文字在 `messages.properties` | 注册页填账号 `ab`、密码 `123`、确认 `456`、手机号 `12345` 提交 → 每个字段下方出现红色提示（表单加了 `novalidate`，浏览器不拦截，专门演示服务端校验） |
+| **注解式校验**（`@Validations` / `@RequiredStringValidator` / `@StringLengthFieldValidator` / `@FieldExpressionValidator`） | `action/TicketCreateAction.java` 的 `execute()`（ModelDriven 下 fieldName 直接写 `title`）、`user/ticket-new.jsp`（`<s:fielderror>`） | 用户 → 提交工单，标题只填空格或从开发者工具改掉分类值再提交，字段下方出现提示；和注册页的 XML 写法对照 |
 | **02/04 · DBCP 连接池** | `resources/dbcpconfig.properties` + `util/DBUtil.java`（`BasicDataSourceFactory.createDataSource`） | 讲配置项；改错密码重新部署会看到 500 页提示“检查 dbcpconfig.properties” |
 | **04_strutsConversion**：自定义类型转换器 + 全局注册 | `converter/DateConverter.java`（`extends StrutsTypeConverter`，`yyyy-MM-dd` ⇄ `java.util.Date`）、`resources/xwork-conversion.properties`（课堂写法）与 `struts-conversion.properties`（Struts 6 推荐写法）、`AdminTicketAction.startDate/endDate`、`admin/tickets.jsp` | 管理员 → 工单管理 → 选开始 / 结束日期筛选（显示“已按提交日期筛选”）；地址栏改成 `startDate=2026/13/45` 回车 → 显示“开始日期格式不正确”（`TypeConversionException` → conversionError 拦截器 → input） |
-| **拦截器**（自定义 Interceptor + 拦截器栈） | `interceptor/AuthInterceptor.java`（`extends AbstractInterceptor`，参数 `role`）、`struts.xml` 中 `userStack/agentStack/adminStack/loginStack` | 退出后直接访问 `/cs/user/tickets.action?status=PENDING` → 跳登录页（带 `redirect`），登录后自动回到该页；用户账号访问 `/cs/admin/users.action` → **403 无权访问**页；未登录调接口返回 401 JSON |
+| **拦截器**（自定义 Interceptor + 拦截器栈） | `interceptor/AuthInterceptor.java`（`extends AbstractInterceptor`，参数 `role`）、`interceptor/CsrfInterceptor.java`（写操作校验来源）、`struts.xml` 中 `publicStack/userStack/agentStack/adminStack/loginStack` | 退出后直接访问 `/cs/user/tickets.action?status=PENDING` → 跳登录页（带 `redirect`），登录后自动回到该页；用户账号访问 `/cs/admin/users.action` → **403 无权访问**页；未登录调接口返回 401 JSON |
 | **Action / ActionSupport / 结果类型** | `action/BaseAction.java`（`SessionAware` + `ServletRequestAware`，flash 提示）、`action/JsonAction.java`（json 结果）、各 Action | `redirectAction` 见注册、提交工单；`redirect` 见登录、知识库操作；`json` 见 AI 对话 |
 | **Ajax + json 插件** | `struts2-json-plugin`、`ChatApiAction`、`AgentApiAction`、`static/js/app.js`（fetch 以表单格式提交，参数直接注入 Action 属性） | AI 对话、转人工、客服工作台的所有请求 |
 
@@ -375,7 +376,7 @@ cs-jsp/
 │   │   ├── TicketDetailAction                工单详情（三角色共用）
 │   │   ├── AgentAction / AgentApiAction
 │   │   └── AdminDashboardAction / AdminTicketAction / AdminUserAction / AdminKnowledgeAction / AdminKbBatchAction
-│   ├── interceptor/AuthInterceptor.java      登录 + 角色拦截器
+│   ├── interceptor/                          AuthInterceptor（登录 + 角色）、CsrfInterceptor（写操作校验 Origin / Referer）
 │   ├── converter/DateConverter.java          自定义类型转换器
 │   ├── filter/EncodingFilter.java            UTF-8（web.xml 中排在 Struts 过滤器之前）
 │   ├── listener/                             AppContextListener（初始化/关闭 DBCP）、OnlineUserListener（在线人数）
@@ -383,7 +384,7 @@ cs-jsp/
 │   ├── service/ + impl/                      业务层（未改动）
 │   ├── dao/ + impl/                          DAO（未改动）
 │   ├── entity/                               实体（未改动）
-│   └── util/                                 DBUtil（DBCP + ThreadLocal 事务）、JsonUtil、LlmClient、Rules、Md …
+│   └── util/                                 DBUtil（DBCP + ThreadLocal 事务）、JsonUtil、LlmClient、Rules、Md、LoginGuard（登录失败锁定）、OriginCheck（CSRF 来源校验）…
 ├── src/main/resources/
 │   ├── struts.xml                            Struts 核心配置
 │   ├── com/kmu/cs/action/RegisterAction-validation.xml   声明式校验
@@ -395,6 +396,7 @@ cs-jsp/
 ├── src/main/webapp/                          ← 对应 MyEclipse 的 WebRoot
 │   ├── index.jsp                             欢迎页（按角色跳转到 *.action）
 │   ├── WEB-INF/web.xml                       EncodingFilter + StrutsPrepareAndExecuteFilter、错误页、Session 超时
+│   ├── META-INF/context.xml                  Session Cookie 加 SameSite=Lax
 │   ├── WEB-INF/jsp/                          所有 JSP（common / user / agent / admin / error，含新增的 admin/kb-batch.jsp、error/403.jsp、error/400.jsp）
 │   └── static/                               css / js / img / vendor（不经过 Struts）
 ├── screenshots/                              运行截图
@@ -440,6 +442,8 @@ llm.model=deepseek-chat
 | 想看 OGNL 详细报错 | 临时把 struts.xml 中 `struts.devMode` 改成 `true`（演示 / 提交时改回 `false`） |
 | 控制台中文乱码 | Tomcat VM options 加 `-Dfile.encoding=UTF-8 -Dsun.stdout.encoding=UTF-8 -Dsun.stderr.encoding=UTF-8` |
 | 用户和客服登录后互相“顶号” | 同一浏览器共用 Session，请用两个浏览器或无痕窗口 |
+| 登录提示「账号已临时锁定」 | 同一账号连续输错 5 次密码会锁定 15 分钟：等锁定结束，或让管理员在「用户管理」重置密码（同时解锁），或重启 Tomcat |
+| 经 Nginx 反向代理后提交表单 / 发消息返回 403 | CSRF 防护要求请求的 Origin 与 Host 一致：Nginx 加 `proxy_set_header Host $host;`，或设置环境变量 `CS_ALLOWED_ORIGINS=你的域名或IP:端口` |
 
 ---
 
@@ -447,7 +451,7 @@ llm.model=deepseek-chat
 
 `test-scripts/` 中是自动化测试（Python 3 + `requests`、`websocket-client`、`playwright`；`ui_test.py` 默认使用 `/usr/bin/chromium`，可用环境变量 `CHROMIUM` 指定）：
 
-- `e2e_test.py`：134 项 HTTP + WebSocket 测试 —— 原有业务全流程（三种角色、AI 问答、工单流转、转人工实时聊天、知识库 / 用户 / 工单管理），以及 Struts 专项：拦截器登录跳转与回跳、403 forbidden、注册字段校验、DateConverter 合法 / 非法日期、`List<KbArticle>` 批量保存与校验、ModelDriven 回显与防篡改、OGNL 页面、json 结果、excludePattern。
+- `e2e_test.py`：214 项 HTTP + WebSocket 测试（2026-12-30 实测 214 / 214；另有 `mvn test` 单元测试 33 项） —— 原有业务全流程（三种角色、AI 问答、工单流转、转人工实时聊天、知识库 / 用户 / 工单管理），以及 Struts 专项：拦截器登录跳转与回跳、403 forbidden、注册字段校验、DateConverter 合法 / 非法日期、`List<KbArticle>` 批量保存与校验、ModelDriven 回显与防篡改、注解式校验、OGNL 页面、json 结果、excludePattern；安全专项（CSRF 来源校验、WebSocket 跨站劫持、登录失败锁定）；异常分支专项（工单分配 / 状态 / 备注的拒绝路径、会话越权、账号与知识库校验）。
 - `ui_test.py`：25 项真实浏览器测试并截图（`screenshots/01~21`）。
 
 运行方法：`python3 test-scripts/e2e_test.py http://localhost:8080/cs`（需先部署好应用并导入演示数据）。
