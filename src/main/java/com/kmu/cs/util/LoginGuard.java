@@ -7,7 +7,7 @@ import java.util.function.LongSupplier;
 /**
  * 登录失败次数限制（防暴力破解密码，issue #19）。
  * 规则：同一账号连续输错 {@code maxFails} 次后锁定 {@code lockMillis}，锁定期间即使密码正确也不能登录；
- * 登录成功清零；锁定到期后重新计数。
+ * 登录成功清零；锁定到期后重新计数；两次失败间隔超过 {@code lockMillis} 也重新计数（一个月前输错 4 次不会让今天错 1 次就被锁）。
  *
  * 为什么按「账号」而不是按 IP 计数：演示和部署都在 Nginx / 校园网 NAT 后面，很多人共用一个出口 IP，
  * 按 IP 锁会误伤；按账号锁的代价是别人可以故意输错把某个账号锁住 15 分钟，所以锁定时间不设太长。
@@ -18,7 +18,11 @@ import java.util.function.LongSupplier;
  */
 public class LoginGuard {
 
-    /** 内存里最多保留的账号条数，超过时先清理已过期的记录，防止被随机账号名刷爆内存 */
+    /**
+     * 记录条数超过这个值时清理一次过期记录，防止被随机账号名刷爆内存。
+     * 只清理「锁定已到期」和「最后一次失败已超过锁定时长」的记录：如果连进行中的计数也清掉，
+     * 攻击者先用大量随机账号名把表刷满，就能把目标账号的失败次数清零，锁定形同虚设。
+     */
     private static final int MAX_ENTRIES = 10_000;
 
     private final int maxFails;
@@ -29,6 +33,7 @@ public class LoginGuard {
     private static final class Entry {
         int fails;
         long lockedUntil;
+        long lastFail;
     }
 
     public LoginGuard(int maxFails, long lockMillis, LongSupplier clock) {
@@ -63,9 +68,12 @@ public class LoginGuard {
         if (entries.size() > MAX_ENTRIES) purge();
         Entry e = entries.computeIfAbsent(key(username), k -> new Entry());
         synchronized (e) {
+            long now = clock.getAsLong();
+            if (e.lockedUntil == 0 && now - e.lastFail > lockMillis) e.fails = 0;
+            e.lastFail = now;
             e.fails++;
             if (e.fails >= maxFails) {
-                e.lockedUntil = clock.getAsLong() + lockMillis;
+                e.lockedUntil = now + lockMillis;
                 return 0;
             }
             return maxFails - e.fails;
@@ -82,6 +90,6 @@ public class LoginGuard {
 
     private void purge() {
         long now = clock.getAsLong();
-        entries.values().removeIf(e -> e.lockedUntil == 0 ? e.fails < maxFails : e.lockedUntil <= now);
+        entries.values().removeIf(e -> e.lockedUntil > 0 ? e.lockedUntil <= now : now - e.lastFail > lockMillis);
     }
 }

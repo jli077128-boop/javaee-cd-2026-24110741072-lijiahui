@@ -14,6 +14,8 @@ public class UserServiceImpl implements UserService {
 
     /** 连续输错 5 次锁定 15 分钟（规则说明见 LoginGuard） */
     static final LoginGuard LOGIN_GUARD = new LoginGuard(5, 15 * 60_000L, System::currentTimeMillis);
+    /** 账号不存在时也做一次 BCrypt 校验，让「账号不存在」和「密码错误」耗时相同，无法靠响应时间判断账号是否存在 */
+    private static final String DUMMY_HASH = BCrypt.hashpw("dummy-password", BCrypt.gensalt(10));
 
     private static final String[] COLORS = {"#60a5fa", "#34d399", "#f97316", "#e879f9", "#a3e635", "#38bdf8", "#f472b6", "#fbbf24", "#8b5cf6"};
     private final UserDao userDao = new UserDaoImpl();
@@ -26,7 +28,8 @@ public class UserServiceImpl implements UserService {
         if (locked > 0) throw new BizException("密码错误次数过多，账号已临时锁定，请 " + locked + " 分钟后再试");
         SysUser u = userDao.findByUsername(username.trim());
         // BCrypt.checkpw 兼容现代版生成的 $2a$10$ 密文
-        if (u == null || !BCrypt.checkpw(password, u.getPassword())) {
+        boolean ok = BCrypt.checkpw(password, u == null ? DUMMY_HASH : u.getPassword()) && u != null;
+        if (!ok) {
             int left = LOGIN_GUARD.recordFailure(username);
             if (left == 0) throw new BizException("密码错误次数过多，账号已临时锁定，请 " + LOGIN_GUARD.getLockMinutes() + " 分钟后再试");
             throw new BizException(left <= 2 ? "账号或密码错误（再错 " + left + " 次将锁定 " + LOGIN_GUARD.getLockMinutes() + " 分钟）" : "账号或密码错误");
