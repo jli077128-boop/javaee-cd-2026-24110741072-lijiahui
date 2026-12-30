@@ -88,6 +88,13 @@ chmod 700 /opt/tomcat9/bin/setenv.sh      # 里面有密码，只给 Tomcat 运�
 ```
 Windows 用 `bin\setenv.bat`，写法 `set "CS_DB_PASSWORD=xxx"`。
 
+可选：工单「已解决」超时自动关闭（接口清单 5.5），不设就用默认值：
+
+| 环境变量 | 默认 | 说明 |
+| --- | --- | --- |
+| `CS_TICKET_AUTO_CLOSE_HOURS` | `72` | 「已解决」多少小时用户未确认就自动关闭；`0` 表示关闭此功能 |
+| `CS_TICKET_AUTO_CLOSE_INTERVAL_SECONDS` | `600` | 多久检查一次（秒）；只有跑 `test-scripts/autoclose_test.py` 时才需要改成 `3` |
+
 ## 5. 部署并启动
 
 ```bash
