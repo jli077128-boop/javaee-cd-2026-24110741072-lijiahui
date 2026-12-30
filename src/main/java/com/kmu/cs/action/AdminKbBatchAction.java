@@ -32,16 +32,22 @@ public class AdminKbBatchAction extends BaseAction {
 
     @Override
     public void validate() {
+        input(); // 先加载分类列表，用于校验每行的分类是否存在（返回 input 时页面也需要它）
+        java.util.Set<Long> catIds = new java.util.HashSet<>();
+        for (KbCategory c : categories) catIds.add(c.getId());
         boolean any = false;
         for (int i = 0; i < articles.size(); i++) {
             KbArticle a = articles.get(i);
             if (a == null || blank(a.getQuestion())) continue;
             any = true;
             if (a.getCategoryId() == null) addFieldError("articles[" + i + "].categoryId", "第 " + (i + 1) + " 行：请选择分类");
+            else if (!catIds.contains(a.getCategoryId())) addFieldError("articles[" + i + "].categoryId", "第 " + (i + 1) + " 行：分类不存在");
             if (blank(a.getAnswer())) addFieldError("articles[" + i + "].answer", "第 " + (i + 1) + " 行：答案不能为空");
+            if (a.getQuestion().trim().length() > 200) addFieldError("articles[" + i + "].question", "第 " + (i + 1) + " 行：问题不能超过 200 个字");
+            if (a.getKeywords() != null && a.getKeywords().length() > 200) addFieldError("articles[" + i + "].keywords", "第 " + (i + 1) + " 行：关键词不能超过 200 个字");
         }
         if (!any) addActionError(getText("kb.batch.empty"));
-        if (hasErrors()) input(); // 返回 input 时页面仍需要分类下拉框，并补足空行
+        // 任一行有错就整批不保存（validate 在 execute 之前执行），避免前几行已入库、后几行失败的半批数据
     }
 
     @Override
