@@ -44,8 +44,8 @@ sudo tar -xzf apache-tomcat-9.0.123.tar.gz && sudo mv apache-tomcat-9.0.123 tomc
 ## 2. 获取代码并构建
 
 ```bash
-git clone https://github.com/jli077128-boop/cs-jsp.git
-cd cs-jsp
+git clone https://github.com/jli077128-boop/javaee-cd-2026-24110741072-lijiahui.git
+cd javaee-cd-2026-24110741072-lijiahui
 mvn -B clean package                 # 国内网络慢可加：-s deploy/maven-settings.xml（阿里云镜像）
 ls -l target/cs.war                  # 约 11 MB
 ```
@@ -120,7 +120,7 @@ bash deploy/verify.sh http://localhost:8080/cs      # 7 项检查全部 [PASS]�
 ## 7. 方式 B：Ubuntu 一键脚本
 
 ```bash
-git clone https://github.com/jli077128-boop/cs-jsp.git && cd cs-jsp
+git clone https://github.com/jli077128-boop/javaee-cd-2026-24110741072-lijiahui.git && cd javaee-cd-2026-24110741072-lijiahui
 sudo CS_DB_PASSWORD='换成你的密码' bash deploy/install-ubuntu.sh            # 首次部署
 sudo bash deploy/install-ubuntu.sh --reset-db                                # 同时重置演示数据
 bash deploy/verify.sh http://localhost:8080/cs
@@ -131,7 +131,7 @@ bash deploy/verify.sh http://localhost:8080/cs
 ## 8. 方式 C：Docker Compose
 
 ```bash
-git clone https://github.com/jli077128-boop/cs-jsp.git && cd cs-jsp
+git clone https://github.com/jli077128-boop/javaee-cd-2026-24110741072-lijiahui.git && cd javaee-cd-2026-24110741072-lijiahui
 printf 'MYSQL_ROOT_PASSWORD=换一个\nCS_DB_PASSWORD=换一个\n' > .env
 docker compose up -d --build        # db: mysql:8.4（首次自动执行 db/init.sql）；app: tomcat:9.0-jdk11
 docker compose logs -f app          # 看到 Server startup in ... 即可
@@ -160,8 +160,8 @@ D:\apache-tomcat-9.0.123\bin\version.bat
 
 **2）获取代码并打包**
 ```bat
-git clone https://github.com/jli077128-boop/cs-jsp.git
-cd cs-jsp
+git clone https://github.com/jli077128-boop/javaee-cd-2026-24110741072-lijiahui.git
+cd javaee-cd-2026-24110741072-lijiahui
 mvn -B clean package -s deploy\maven-settings.xml
 dir target\cs.war
 ```

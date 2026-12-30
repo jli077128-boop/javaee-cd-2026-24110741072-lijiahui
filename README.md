@@ -220,10 +220,10 @@ maxWaitMillis=10000
 `util/DBUtil` 用 `BasicDataSourceFactory.createDataSource(props)` 读取它创建 DBCP2 连接池（与课堂 `02_strutsRegist` / `04_strutsConversion` 的 `dbcpconfig.properties` 写法相同）。**改完需要重新部署**。
 
 ### 4. 部署运行
-- **IDEA**：`File → Open` 选 `cs-jsp`（Maven 项目）→ `Run → Edit Configurations → + → Tomcat Server → Local`，Tomcat Home 选 **Tomcat 9**；Deployment 添加 `cs-jsp:war exploded`，`Application context` 填 **`/cs`**。
+- **IDEA**：`File → Open` 选仓库目录 `javaee-cd-2026-24110741072-lijiahui`（Maven 项目）→ `Run → Edit Configurations → + → Tomcat Server → Local`，Tomcat Home 选 **Tomcat 9**；Deployment 添加 `cs-jsp:war exploded`，`Application context` 填 **`/cs`**。
 - **命令行**：
   ```bat
-  cd cs-jsp
+  cd javaee-cd-2026-24110741072-lijiahui
   mvn clean package
   copy target\cs.war D:\dev\apache-tomcat-9.0.x\webapps\
   D:\dev\apache-tomcat-9.0.x\bin\startup.bat
@@ -232,7 +232,7 @@ maxWaitMillis=10000
 - 浏览器打开 **<http://localhost:8080/cs/>** → 自动跳到 `login.action`。登录页底部有三个演示账号按钮。
 
 ### 5. 导入 MyEclipse（与课堂项目同一个 IDE）
-- **推荐**：`File → Import → Maven → Existing Maven Projects` 选 `cs-jsp` 目录，MyEclipse 会按 `pom.xml` 自动下载 Struts 等依赖，`src/main/webapp` 就是课堂项目里的 **WebRoot**；然后在 Servers 视图里添加 **Tomcat 9**，`Add Deployment` 部署本项目，Context root 填 `cs`。
+- **推荐**：`File → Import → Maven → Existing Maven Projects` 选仓库目录 `javaee-cd-2026-24110741072-lijiahui`，MyEclipse 会按 `pom.xml` 自动下载 Struts 等依赖，`src/main/webapp` 就是课堂项目里的 **WebRoot**；然后在 Servers 视图里添加 **Tomcat 9**，`Add Deployment` 部署本项目，Context root 填 `cs`。
 - **不用 Maven 时**（和课堂项目一样的结构）：新建 Web Project（Java EE 8 / Servlet 4.0），把 `src/main/java` 和 `src/main/resources` 的内容都复制到 `src`，把 `src/main/webapp` 的内容复制到 `WebRoot`；执行一次 `mvn dependency:copy-dependencies -DincludeScope=runtime` 后，把 `target/dependency/*.jar` 放进 `WebRoot/WEB-INF/lib`（`struts2-core-6.12.0`、`ognl`、`commons-dbcp2`、`commons-pool2`、`mysql-connector-j`、`jstl` 等）。
 - 两种方式都**不要**选 Tomcat 10/11 或 Jakarta EE 9+ 的项目类型。
 
@@ -241,8 +241,8 @@ maxWaitMillis=10000
 
 ```bash
 sudo apt update && sudo apt install -y git
-git clone https://github.com/jli077128-boop/cs-jsp.git
-cd cs-jsp
+git clone https://github.com/jli077128-boop/javaee-cd-2026-24110741072-lijiahui.git
+cd javaee-cd-2026-24110741072-lijiahui
 sudo bash deploy/install-ubuntu.sh
 ```
 
@@ -271,8 +271,8 @@ sudo chown -R $USER /opt/tomcat9
 **② 获取代码并打包**
 ```bash
 cd ~
-git clone https://github.com/jli077128-boop/cs-jsp.git
-cd cs-jsp
+git clone https://github.com/jli077128-boop/javaee-cd-2026-24110741072-lijiahui.git
+cd javaee-cd-2026-24110741072-lijiahui
 mvn -B clean package -s deploy/maven-settings.xml   # 阿里云镜像，看到 BUILD SUCCESS
 ls -l target/cs.war
 ```
@@ -361,7 +361,7 @@ hostname -I                                      # 查虚拟机 IP
 ## 五、项目结构
 
 ```
-cs-jsp/
+javaee-cd-2026-24110741072-lijiahui/
 ├── pom.xml                         Maven（war，release 11）：struts2-core / struts2-json-plugin 6.12.0、commons-dbcp2、jstl、mysql-connector-j …
 ├── DEPLOY.md                       从零部署指南 + 故障分支
 ├── Dockerfile / docker-compose.yml tomcat:9.0-jdk11 + mysql:8.4
