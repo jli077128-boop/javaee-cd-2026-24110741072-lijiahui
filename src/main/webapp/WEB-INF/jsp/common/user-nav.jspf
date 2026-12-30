@@ -16,7 +16,7 @@
         <div class="drop glass-strong">
             <a href="${ctx}/user/tickets.action"><i class="ri-coupon-3-line"></i>我的工单</a>
             <a href="${ctx}/user/chat.action"><i class="ri-history-line"></i>咨询记录</a>
-            <a href="${ctx}/logout.action"><i class="ri-logout-box-r-line"></i>退出登录</a>
+            <form action="${ctx}/logout.action" method="post" class="logout-form"><button type="submit"><i class="ri-logout-box-r-line"></i>退出登录</button></form>
         </div>
     </div>
 </header>

@@ -1,3 +1,4 @@
+SET NAMES utf8mb4;
 -- V2（2026-12-28，提交 0950a1b）：按 DAO 实际查询条件补充 11 个二级索引
 -- 适用：已经用 V1 版 init.sql 建好的 cs_db（新建库直接运行 db/init.sql 即可，不需要执行本文件）
 USE cs_db;

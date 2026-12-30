@@ -6,6 +6,10 @@ import com.kmu.cs.service.ServiceFactory;
 import com.kmu.cs.util.BizException;
 import com.kmu.cs.util.Dict;
 import com.opensymphony.xwork2.ModelDriven;
+import com.opensymphony.xwork2.validator.annotations.FieldExpressionValidator;
+import com.opensymphony.xwork2.validator.annotations.RequiredStringValidator;
+import com.opensymphony.xwork2.validator.annotations.StringLengthFieldValidator;
+import com.opensymphony.xwork2.validator.annotations.Validations;
 
 import java.util.Arrays;
 import java.util.List;
@@ -17,6 +21,13 @@ import java.util.Map;
  * 表单字段直接写 title / content / category / priority / sessionId（不用加 "ticket." 前缀）。
  *   /user/ticketNew.action  → method="input" 显示表单（可带 ?sid= 关联 AI 对话）
  *   /user/ticketSave.action → execute 提交，成功后 redirectAction 到工单详情
+ *
+ * 输入校验用「注解式」声明（和注册页的 XML 声明式校验对照，课程两种写法各演示一处）：
+ *   execute() 上的 @Validations 只在执行 execute 时生效；input() 在 validation 拦截器的 excludeMethods 里，打开表单不会报错。
+ *   ModelDriven 时 Ticket 在值栈栈顶，所以 fieldName 直接写 title / content，不加 "ticket." 前缀。
+ *   校验失败 → workflow 拦截器返回 input → 回到表单，字段下方用 &lt;s:fielderror&gt; 显示。
+ *   TicketServiceImpl.doCreate 里保留同样的检查作为兜底：Service 也会被 WebSocket、客服建单等非表单入口调用，
+ *   不能只靠控制层校验。
  */
 public class TicketCreateAction extends BaseAction implements ModelDriven<Ticket> {
 
@@ -39,6 +50,22 @@ public class TicketCreateAction extends BaseAction implements ModelDriven<Ticket
     }
 
     @Override
+    @Validations(
+            requiredStrings = @RequiredStringValidator(fieldName = "title", message = "请填写问题标题"),
+            stringLengthFields = {
+                    @StringLengthFieldValidator(fieldName = "title", maxLength = "100", message = "标题不能超过 ${maxLength} 个字"),
+                    @StringLengthFieldValidator(fieldName = "content", maxLength = "2000", trim = false,
+                            message = "问题描述不能超过 ${maxLength} 个字")
+            },
+            fieldExpressions = {
+                    // 下拉框之外的值（篡改表单）直接拒绝，而不是悄悄忽略
+                    @FieldExpressionValidator(fieldName = "category",
+                            expression = "category == null || category == '' || categories.contains(category)",
+                            message = "问题分类不正确，请从下拉框中选择"),
+                    @FieldExpressionValidator(fieldName = "priority",
+                            expression = "priority == null || priority == '' || priorities.containsKey(priority)",
+                            message = "紧急程度不正确，请从下拉框中选择")
+            })
     public String execute() {
         // 只取表单里允许填写的字段，避免通过参数篡改 status / userId 等属性
         Ticket in = new Ticket();

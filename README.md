@@ -20,7 +20,7 @@
 | [docs/需求/](docs/需求/) | [需求规格说明书](docs/需求/需求规格说明书.md)（边界、角色、用例、功能与非功能需求、验收标准） |
 | [docs/设计/](docs/设计/) | [架构设计说明书](docs/设计/架构设计说明书.md)（分层图、模块、部署图、ADR）· [数据库设计说明书](docs/设计/数据库设计说明书.md) · [接口清单](docs/设计/接口清单.md) |
 | [docs/测试/](docs/测试/) | [测试用例集](docs/测试/测试用例集.md) · [测试报告](docs/测试/测试报告.md) · [缺陷登记与回归记录](docs/测试/缺陷登记与回归记录.md) · [安全自查表](docs/测试/安全自查表.md) · 配对部署证据 |
-| [docs/评审/](docs/评审/) | [第 1 轮评语回应](docs/评审/第1轮评语回应.md) · [架构评审记录](docs/评审/架构评审记录.md) · [整改计划](docs/评审/整改计划.md) |
+| [docs/评审/](docs/评审/) | [第 1 轮评语回应](docs/评审/第1轮评语回应.md) · [第 2 轮评语回应](docs/评审/第2轮评语回应.md) · [查缺补漏记录](docs/评审/查缺补漏记录.md) · [架构评审记录](docs/评审/架构评审记录.md) · [整改计划](docs/评审/整改计划.md) |
 | [docs/答辩/](docs/答辩/) | [演示脚本](docs/答辩/演示脚本.md) · [AI 使用说明](docs/答辩/AI使用说明.md) · [答辩 PPT](docs/答辩/答辩PPT.pptx) |
 | [docs/工程总结报告.md](docs/工程总结报告.md) | 工程总结报告 |
 | [DEPLOY.md](DEPLOY.md) | 部署说明（Ubuntu / Windows / Docker，常见问题） |
@@ -49,7 +49,7 @@
 
 1. 从 `main` 拉分支：`git checkout main && git pull && git checkout -b hotfix/ticket-assign-closed`
 2. 只修这一个问题，并补一条能复现它的测试用例（e2e 或单元测试）。
-3. 提交信息用 `hotfix(范围): 说明`，例如 `hotfix(ticket): 修复已关闭工单仍可分配`。
+3. 提交信息用 `fix(范围): 说明`，例如 `fix(ticket): 修复已关闭工单仍可分配`（是不是紧急修复由分支名 `hotfix/…` 体现，提交类型只用课程规定的六种）。
 4. 本地跑 `mvn test` 与 `python3 test-scripts/e2e_test.py` 全部通过。
 5. 开 PR 合入 `main`，在 `main` 上打补丁标签（如 `v0.5.1`），推送后在课程平台点「版本更新提醒」。
 6. 再把 `hotfix/…` 合入 `dev`（或在 `dev` 上 `git cherry-pick`），保证下个版本不会把问题带回来，最后删除 hotfix 分支。
@@ -62,7 +62,7 @@ gitGraph
     commit id: "feat: 进行中的功能"
     checkout main
     branch hotfix/ticket-assign-closed
-    commit id: "hotfix(ticket): 修复"
+    commit id: "fix(ticket): 修复"
     checkout main
     merge hotfix/ticket-assign-closed tag: "v0.5.1"
     checkout dev
@@ -72,23 +72,22 @@ gitGraph
 
 #### 提交信息
 
-格式：`类型(范围): 说明`。说明要写清楚改了什么，不能只写「修改bug」「更新」「update」。
+格式：`类型(范围): 说明`，类型只用课程《设计方案》规定的六种：`feat`、`fix`、`refactor`、`docs`、`test`、`chore`。说明要写清楚改了什么、为什么，不能只写「修改bug」「更新」「update」。
 
 | 类型 | 用途 | 示例 |
 | --- | --- | --- |
 | `feat` | 新功能 | `feat(kb): 知识库搜索改用全文检索并按相关度排序` |
 | `fix` | 修复缺陷 | `fix(ticket): 用户只能在已解决后确认关闭工单` |
-| `hotfix` | 已发布版本的紧急修复（见上） | `hotfix(login): 修复禁用账号仍能登录` |
 | `docs` | 文档 | `docs(需求): 补全 UC01–UC15 流程图` |
 | `refactor` | 重构，不改变功能 | `refactor(action): 抽取 JsonAction 基类` |
 | `test` | 测试代码 | `test(e2e): 补充 Struts 校验专项用例` |
-| `perf` | 性能优化 | `perf(db): 为工单列表增加联合索引` |
-| `build` / `ci` | 构建、依赖、部署脚本 | `build(docker): Tomcat 启动参数增加时区` |
-| `chore` | 其他杂项（目录调整、配置） | `chore(repo): 调整 .gitignore` |
+| `chore` | 构建、依赖、部署脚本、配置等杂项（性能优化按改动性质用 `feat` / `refactor`） | `chore(docker): Tomcat 启动参数增加时区` |
 
 强制检查：克隆后执行一次 `git config core.hooksPath .githooks`，之后不符合格式或说明过于笼统的提交会被 `.githooks/commit-msg` 拒绝（合并、回滚提交自动放行）。
 
-历史说明：2026-12-28 用该钩子检查全部历史提交，有 9 条在统一规范之前（2026-11-03 至 2026-12-01）使用了 `deploy:`、`config:`、`security:` 前缀或没有前缀，按现在的规范应分别写成 `build(deploy):`、`chore(config):`、`fix(security):`、`feat:`。这些提交已推送并被平台抽样，改写历史会改变提交哈希，因此保留原样，只在这里说明；之后的提交全部经过钩子检查。
+历史说明：2026-12-28 用该钩子检查全部历史提交，有 9 条在统一规范之前（2026-11-03 至 2026-12-01）使用了 `deploy:`、`config:`、`security:` 前缀或没有前缀，按现在的规范应分别写成 `chore(deploy):`、`chore(config):`、`fix(security):`、`feat:`。这些提交已推送并被平台抽样，改写历史会改变提交哈希，因此保留原样，只在这里说明。
+
+2026-12-30 复查发现：钩子最初还放行了 `hotfix`、`build`、`perf`、`style`、`ci` 五种类型，与课程规定的六种不一致，历史上有 3 条 `build(...)`、1 条 `hotfix(...)`。当天起钩子只放行六种类型。按课程六种类型严格统计，`main`（`92f07a5`）的非合并提交规范率为 71 / 84 = 84.5 %；只看格式（含上述 5 种）为 75 / 84 = 89.3 %；`feature/gap-fill`（截至 `e340c80`）严格口径为 133 / 146 = 91.1 %。整改计划里早先写的 91.3 %（95 / 104）是按「只看格式」口径统计的，以这里的数字为准。
 
 #### 里程碑标签
 
@@ -178,9 +177,9 @@ gitGraph
 
 | package | namespace | 拦截器栈 | 说明 |
 | --- | --- | --- | --- |
-| `cs-default`（abstract） | — | 定义 `auth` 拦截器和 `loginStack / userStack / agentStack / adminStack` | 继承 `json-default`；全局结果 `login / forbidden / notfound / input / error`；全局异常映射 `java.lang.Exception → error` |
-| `public` | `/` | defaultStack | `login`、`logout`、`registerForm`、`register` |
-| `user` | `/user` | userStack（role=USER） | `home`、`chat`、`kb`、`kbDetail`、`tickets`、`ticketNew`、`ticketSave` |
+| `cs-default`（abstract） | — | 定义 `auth`（登录 / 角色）、`csrf`（来源校验）、`formToken`（防重复提交）拦截器和 `publicStack / loginStack / userStack / agentStack / adminStack`，每个栈最前面是 `csrf` | 继承 `json-default`；全局结果 `login / forbidden / notfound / input / error`；全局异常映射 `java.lang.Exception → error` |
+| `public` | `/` | publicStack（csrf + defaultStack）；`register` 另加 `formToken` | `login`、`logout`（只接受 POST）、`registerForm`、`register` |
+| `user` | `/user` | userStack（role=USER）；`ticketSave` 另加 `formToken` | `home`、`chat`、`kb`、`kbDetail`、`tickets`、`ticketNew`、`ticketSave` |
 | `ticket` | `/ticket` | loginStack（role=ANY） | `detail`、`update`（三种角色共用的工单详情） |
 | `agent` | `/agent` | agentStack（role=AGENT） | `workbench`、`tickets` |
 | `admin` | `/admin` | adminStack（role=ADMIN） | `dashboard`、`tickets`、`ticketAssign`、`users`、`user_*`、`kb`、`kb_*`、`kbBatchForm`、`kbBatch` |
@@ -221,10 +220,10 @@ maxWaitMillis=10000
 `util/DBUtil` 用 `BasicDataSourceFactory.createDataSource(props)` 读取它创建 DBCP2 连接池（与课堂 `02_strutsRegist` / `04_strutsConversion` 的 `dbcpconfig.properties` 写法相同）。**改完需要重新部署**。
 
 ### 4. 部署运行
-- **IDEA**：`File → Open` 选 `cs-jsp`（Maven 项目）→ `Run → Edit Configurations → + → Tomcat Server → Local`，Tomcat Home 选 **Tomcat 9**；Deployment 添加 `cs-jsp:war exploded`，`Application context` 填 **`/cs`**。
+- **IDEA**：`File → Open` 选仓库目录 `javaee-cd-2026-24110741072-lijiahui`（Maven 项目）→ `Run → Edit Configurations → + → Tomcat Server → Local`，Tomcat Home 选 **Tomcat 9**；Deployment 添加 `cs-jsp:war exploded`，`Application context` 填 **`/cs`**。
 - **命令行**：
   ```bat
-  cd cs-jsp
+  cd javaee-cd-2026-24110741072-lijiahui
   mvn clean package
   copy target\cs.war D:\dev\apache-tomcat-9.0.x\webapps\
   D:\dev\apache-tomcat-9.0.x\bin\startup.bat
@@ -233,7 +232,7 @@ maxWaitMillis=10000
 - 浏览器打开 **<http://localhost:8080/cs/>** → 自动跳到 `login.action`。登录页底部有三个演示账号按钮。
 
 ### 5. 导入 MyEclipse（与课堂项目同一个 IDE）
-- **推荐**：`File → Import → Maven → Existing Maven Projects` 选 `cs-jsp` 目录，MyEclipse 会按 `pom.xml` 自动下载 Struts 等依赖，`src/main/webapp` 就是课堂项目里的 **WebRoot**；然后在 Servers 视图里添加 **Tomcat 9**，`Add Deployment` 部署本项目，Context root 填 `cs`。
+- **推荐**：`File → Import → Maven → Existing Maven Projects` 选仓库目录 `javaee-cd-2026-24110741072-lijiahui`，MyEclipse 会按 `pom.xml` 自动下载 Struts 等依赖，`src/main/webapp` 就是课堂项目里的 **WebRoot**；然后在 Servers 视图里添加 **Tomcat 9**，`Add Deployment` 部署本项目，Context root 填 `cs`。
 - **不用 Maven 时**（和课堂项目一样的结构）：新建 Web Project（Java EE 8 / Servlet 4.0），把 `src/main/java` 和 `src/main/resources` 的内容都复制到 `src`，把 `src/main/webapp` 的内容复制到 `WebRoot`；执行一次 `mvn dependency:copy-dependencies -DincludeScope=runtime` 后，把 `target/dependency/*.jar` 放进 `WebRoot/WEB-INF/lib`（`struts2-core-6.12.0`、`ognl`、`commons-dbcp2`、`commons-pool2`、`mysql-connector-j`、`jstl` 等）。
 - 两种方式都**不要**选 Tomcat 10/11 或 Jakarta EE 9+ 的项目类型。
 
@@ -242,8 +241,8 @@ maxWaitMillis=10000
 
 ```bash
 sudo apt update && sudo apt install -y git
-git clone https://github.com/jli077128-boop/cs-jsp.git
-cd cs-jsp
+git clone https://github.com/jli077128-boop/javaee-cd-2026-24110741072-lijiahui.git
+cd javaee-cd-2026-24110741072-lijiahui
 sudo bash deploy/install-ubuntu.sh
 ```
 
@@ -272,8 +271,8 @@ sudo chown -R $USER /opt/tomcat9
 **② 获取代码并打包**
 ```bash
 cd ~
-git clone https://github.com/jli077128-boop/cs-jsp.git
-cd cs-jsp
+git clone https://github.com/jli077128-boop/javaee-cd-2026-24110741072-lijiahui.git
+cd javaee-cd-2026-24110741072-lijiahui
 mvn -B clean package -s deploy/maven-settings.xml   # 阿里云镜像，看到 BUILD SUCCESS
 ls -l target/cs.war
 ```
@@ -332,9 +331,10 @@ hostname -I                                      # 查虚拟机 IP
 | **01_strutsParams ③**：`ModelDriven<T>` | `action/TicketCreateAction.java`（`implements ModelDriven<Ticket>`）、`user/ticket-new.jsp`（字段直接写 `title`、`content`、`category`、`priority`、`sessionId`） | 用户 → 提交工单（或在 AI 对话里点“生成工单”自动带出会话标题）；标题留空提交看回显 |
 | **03_strutsParams**：批量参数 `List<T>`（customerBatch.jsp） | `action/AdminKbBatchAction.java`（`List<KbArticle> articles`）、`admin/kb-batch.jsp`（`articles[0].question`、`articles[1].answer` …，可“再加一行”） | 管理员 → 知识库管理 → **批量新增**，填两三行一起保存；某行缺答案时看“第 N 行”错误提示 |
 | **02_strutsRegist**：输入校验（`validate()` + `Action-validation.xml`）、`input` 结果、`<s:fielderror>`/`<s:actionerror>` | `resources/com/kmu/cs/action/RegisterAction-validation.xml`（requiredstring / regex / stringlength）、`RegisterAction.validate()`（两次密码一致、账号已存在）、`register.jsp`；另有 `AdminTicketAction.validateExecute()`、`AdminKbBatchAction.validate()`；错误文字在 `messages.properties` | 注册页填账号 `ab`、密码 `123`、确认 `456`、手机号 `12345` 提交 → 每个字段下方出现红色提示（表单加了 `novalidate`，浏览器不拦截，专门演示服务端校验） |
+| **注解式校验**（`@Validations` / `@RequiredStringValidator` / `@StringLengthFieldValidator` / `@FieldExpressionValidator`） | `action/TicketCreateAction.java` 的 `execute()`（ModelDriven 下 fieldName 直接写 `title`）、`user/ticket-new.jsp`（`<s:fielderror>`） | 用户 → 提交工单，标题只填空格或从开发者工具改掉分类值再提交，字段下方出现提示；和注册页的 XML 写法对照 |
 | **02/04 · DBCP 连接池** | `resources/dbcpconfig.properties` + `util/DBUtil.java`（`BasicDataSourceFactory.createDataSource`） | 讲配置项；改错密码重新部署会看到 500 页提示“检查 dbcpconfig.properties” |
 | **04_strutsConversion**：自定义类型转换器 + 全局注册 | `converter/DateConverter.java`（`extends StrutsTypeConverter`，`yyyy-MM-dd` ⇄ `java.util.Date`）、`resources/xwork-conversion.properties`（课堂写法）与 `struts-conversion.properties`（Struts 6 推荐写法）、`AdminTicketAction.startDate/endDate`、`admin/tickets.jsp` | 管理员 → 工单管理 → 选开始 / 结束日期筛选（显示“已按提交日期筛选”）；地址栏改成 `startDate=2026/13/45` 回车 → 显示“开始日期格式不正确”（`TypeConversionException` → conversionError 拦截器 → input） |
-| **拦截器**（自定义 Interceptor + 拦截器栈） | `interceptor/AuthInterceptor.java`（`extends AbstractInterceptor`，参数 `role`）、`struts.xml` 中 `userStack/agentStack/adminStack/loginStack` | 退出后直接访问 `/cs/user/tickets.action?status=PENDING` → 跳登录页（带 `redirect`），登录后自动回到该页；用户账号访问 `/cs/admin/users.action` → **403 无权访问**页；未登录调接口返回 401 JSON |
+| **拦截器**（自定义 Interceptor + 拦截器栈） | `interceptor/AuthInterceptor.java`（`extends AbstractInterceptor`，参数 `role`）、`interceptor/CsrfInterceptor.java`（写操作校验来源）、`struts.xml` 中 `publicStack/userStack/agentStack/adminStack/loginStack` | 退出后直接访问 `/cs/user/tickets.action?status=PENDING` → 跳登录页（带 `redirect`），登录后自动回到该页；用户账号访问 `/cs/admin/users.action` → **403 无权访问**页；未登录调接口返回 401 JSON |
 | **Action / ActionSupport / 结果类型** | `action/BaseAction.java`（`SessionAware` + `ServletRequestAware`，flash 提示）、`action/JsonAction.java`（json 结果）、各 Action | `redirectAction` 见注册、提交工单；`redirect` 见登录、知识库操作；`json` 见 AI 对话 |
 | **Ajax + json 插件** | `struts2-json-plugin`、`ChatApiAction`、`AgentApiAction`、`static/js/app.js`（fetch 以表单格式提交，参数直接注入 Action 属性） | AI 对话、转人工、客服工作台的所有请求 |
 
@@ -361,7 +361,7 @@ hostname -I                                      # 查虚拟机 IP
 ## 五、项目结构
 
 ```
-cs-jsp/
+javaee-cd-2026-24110741072-lijiahui/
 ├── pom.xml                         Maven（war，release 11）：struts2-core / struts2-json-plugin 6.12.0、commons-dbcp2、jstl、mysql-connector-j …
 ├── DEPLOY.md                       从零部署指南 + 故障分支
 ├── Dockerfile / docker-compose.yml tomcat:9.0-jdk11 + mysql:8.4
@@ -375,7 +375,7 @@ cs-jsp/
 │   │   ├── TicketDetailAction                工单详情（三角色共用）
 │   │   ├── AgentAction / AgentApiAction
 │   │   └── AdminDashboardAction / AdminTicketAction / AdminUserAction / AdminKnowledgeAction / AdminKbBatchAction
-│   ├── interceptor/AuthInterceptor.java      登录 + 角色拦截器
+│   ├── interceptor/                          AuthInterceptor（登录 + 角色）、CsrfInterceptor（写操作校验 Origin / Referer）
 │   ├── converter/DateConverter.java          自定义类型转换器
 │   ├── filter/EncodingFilter.java            UTF-8（web.xml 中排在 Struts 过滤器之前）
 │   ├── listener/                             AppContextListener（初始化/关闭 DBCP）、OnlineUserListener（在线人数）
@@ -383,18 +383,19 @@ cs-jsp/
 │   ├── service/ + impl/                      业务层（未改动）
 │   ├── dao/ + impl/                          DAO（未改动）
 │   ├── entity/                               实体（未改动）
-│   └── util/                                 DBUtil（DBCP + ThreadLocal 事务）、JsonUtil、LlmClient、Rules、Md …
+│   └── util/                                 DBUtil（DBCP + ThreadLocal 事务）、JsonUtil、LlmClient、Rules、Md、LoginGuard（登录失败锁定）、OriginCheck（CSRF 来源校验）…
 ├── src/main/resources/
 │   ├── struts.xml                            Struts 核心配置
 │   ├── com/kmu/cs/action/RegisterAction-validation.xml   声明式校验
 │   ├── xwork-conversion.properties / struts-conversion.properties   全局类型转换器注册
 │   ├── messages.properties                   校验 / 类型转换错误提示（\uXXXX 转义，中文写在注释里）
 │   ├── dbcpconfig.properties                 DBCP 连接池
-│   ├── llm.properties                        大模型（可选）
+│   ├── llm.properties                        大模型（可选，推荐改用环境变量 CS_LLM_*）
 │   └── simplelogger.properties               日志级别
 ├── src/main/webapp/                          ← 对应 MyEclipse 的 WebRoot
 │   ├── index.jsp                             欢迎页（按角色跳转到 *.action）
 │   ├── WEB-INF/web.xml                       EncodingFilter + StrutsPrepareAndExecuteFilter、错误页、Session 超时
+│   ├── META-INF/context.xml                  Session Cookie 加 SameSite=Lax
 │   ├── WEB-INF/jsp/                          所有 JSP（common / user / agent / admin / error，含新增的 admin/kb-batch.jsp、error/403.jsp、error/400.jsp）
 │   └── static/                               css / js / img / vendor（不经过 Struts）
 ├── screenshots/                              运行截图
@@ -419,13 +420,20 @@ cs-jsp/
 
 ## 六、可选：接入大模型
 
-编辑 `src/main/resources/llm.properties`（任意 OpenAI 兼容接口）：
-```properties
-llm.base-url=https://api.deepseek.com/v1
-llm.api-key=sk-你的key
-llm.model=deepseek-chat
+推荐用环境变量配置（任意 OpenAI 兼容接口，优先于 `llm.properties`，key 不会进入仓库）：
+```bat
+:: Windows（Tomcat 的 bin\setenv.bat 或系统环境变量）
+set CS_LLM_BASE_URL=https://api.deepseek.com/v1
+set CS_LLM_API_KEY=sk-你的key
+set CS_LLM_MODEL=deepseek-chat
 ```
-留空时用知识库关键词匹配回答，离线也能完整演示。
+```bash
+# Linux（/opt/tomcat/bin/setenv.sh）
+export CS_LLM_BASE_URL=https://api.deepseek.com/v1 CS_LLM_API_KEY=sk-你的key CS_LLM_MODEL=deepseek-chat
+```
+可选：`CS_LLM_TIMEOUT_SECONDS`（超时，默认 10 秒）、`CS_LLM_MAX_CONCURRENT`（同时调用上限，默认 20，超出的提问直接用知识库回答，避免外部接口慢时拖垮整个系统）。
+也可以直接填 `src/main/resources/llm.properties` 的 `llm.base-url` / `llm.api-key` / `llm.model`，但**不要把填了 key 的文件提交**。
+都不配置时用知识库关键词匹配回答，离线也能完整演示；配置了但调用失败（超时、key 错误、同时调用数已满）也会自动退回知识库答案。
 
 ---
 
@@ -440,6 +448,8 @@ llm.model=deepseek-chat
 | 想看 OGNL 详细报错 | 临时把 struts.xml 中 `struts.devMode` 改成 `true`（演示 / 提交时改回 `false`） |
 | 控制台中文乱码 | Tomcat VM options 加 `-Dfile.encoding=UTF-8 -Dsun.stdout.encoding=UTF-8 -Dsun.stderr.encoding=UTF-8` |
 | 用户和客服登录后互相“顶号” | 同一浏览器共用 Session，请用两个浏览器或无痕窗口 |
+| 登录提示「账号已临时锁定」 | 同一账号连续输错 5 次密码会锁定 15 分钟：等锁定结束，或让管理员在「用户管理」重置密码（同时解锁），或重启 Tomcat |
+| 经 Nginx 反向代理后提交表单 / 发消息返回 403 | CSRF 防护要求请求的 Origin 与 Host 一致：Nginx 加 `proxy_set_header Host $host;`，或设置环境变量 `CS_ALLOWED_ORIGINS=你的域名或IP:端口` |
 
 ---
 
@@ -447,7 +457,7 @@ llm.model=deepseek-chat
 
 `test-scripts/` 中是自动化测试（Python 3 + `requests`、`websocket-client`、`playwright`；`ui_test.py` 默认使用 `/usr/bin/chromium`，可用环境变量 `CHROMIUM` 指定）：
 
-- `e2e_test.py`：134 项 HTTP + WebSocket 测试 —— 原有业务全流程（三种角色、AI 问答、工单流转、转人工实时聊天、知识库 / 用户 / 工单管理），以及 Struts 专项：拦截器登录跳转与回跳、403 forbidden、注册字段校验、DateConverter 合法 / 非法日期、`List<KbArticle>` 批量保存与校验、ModelDriven 回显与防篡改、OGNL 页面、json 结果、excludePattern。
+- `e2e_test.py`：225 项 HTTP + WebSocket 测试（2026-12-30 全新建库实测 225 / 225；另有 `mvn test` 单元测试 83 项（12 个测试类，Service 用手写假 DAO，不连数据库），83 / 83 通过，单元行覆盖 31.3 %；JaCoCo 单元 + e2e 合并行覆盖 92.4 %、分支 76.2 %；Docker Compose 部署 2026-12-30 本人实测通过） —— 原有业务全流程（三种角色、AI 问答、工单流转、转人工实时聊天、知识库 / 用户 / 工单管理），以及 Struts 专项：拦截器登录跳转与回跳、403 forbidden、注册字段校验、DateConverter 合法 / 非法日期、`List<KbArticle>` 批量保存与校验、ModelDriven 回显与防篡改、注解式校验、OGNL 页面、json 结果、excludePattern；安全专项（CSRF 来源校验、WebSocket 跨站劫持、登录失败锁定）；异常分支专项（工单分配 / 状态 / 备注的拒绝路径、会话越权、账号与知识库校验）。
 - `ui_test.py`：25 项真实浏览器测试并截图（`screenshots/01~21`）。
 
 运行方法：`python3 test-scripts/e2e_test.py http://localhost:8080/cs`（需先部署好应用并导入演示数据）。

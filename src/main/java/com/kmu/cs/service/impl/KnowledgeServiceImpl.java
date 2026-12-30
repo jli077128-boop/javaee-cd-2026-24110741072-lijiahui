@@ -16,8 +16,19 @@ import java.util.stream.Collectors;
 
 public class KnowledgeServiceImpl implements KnowledgeService {
 
-    private final CategoryDao categoryDao = new CategoryDaoImpl();
-    private final ArticleDao articleDao = new ArticleDaoImpl();
+    private final CategoryDao categoryDao;
+    private final ArticleDao articleDao;
+
+    /** 生产环境：ServiceFactory 用无参构造器，DAO 为 JDBC 实现 */
+    public KnowledgeServiceImpl() {
+        this(new CategoryDaoImpl(), new ArticleDaoImpl());
+    }
+
+    /** 构造器注入 DAO 接口：单元测试可传入手写的假实现，不需要数据库 */
+    public KnowledgeServiceImpl(CategoryDao categoryDao, ArticleDao articleDao) {
+        this.categoryDao = categoryDao;
+        this.articleDao = articleDao;
+    }
 
     @Override
     public List<KbCategory> categories() {

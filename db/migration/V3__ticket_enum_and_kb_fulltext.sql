@@ -1,3 +1,4 @@
+SET NAMES utf8mb4;
 -- V3（2026-12-28，第 1 轮评语整改）：
 --   1. ticket.status / ticket.priority 由 VARCHAR 改为 ENUM，数据库层面拒绝非法状态值
 --   2. kb_article(question, answer) 增加 FULLTEXT 全文索引（ngram 分词，支持中文）

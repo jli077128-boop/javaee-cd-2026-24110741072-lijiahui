@@ -44,8 +44,8 @@ sudo tar -xzf apache-tomcat-9.0.123.tar.gz && sudo mv apache-tomcat-9.0.123 tomc
 ## 2. 获取代码并构建
 
 ```bash
-git clone https://github.com/jli077128-boop/cs-jsp.git
-cd cs-jsp
+git clone https://github.com/jli077128-boop/javaee-cd-2026-24110741072-lijiahui.git
+cd javaee-cd-2026-24110741072-lijiahui
 mvn -B clean package                 # 国内网络慢可加：-s deploy/maven-settings.xml（阿里云镜像）
 ls -l target/cs.war                  # 约 11 MB
 ```
@@ -120,7 +120,7 @@ bash deploy/verify.sh http://localhost:8080/cs      # 7 项检查全部 [PASS]�
 ## 7. 方式 B：Ubuntu 一键脚本
 
 ```bash
-git clone https://github.com/jli077128-boop/cs-jsp.git && cd cs-jsp
+git clone https://github.com/jli077128-boop/javaee-cd-2026-24110741072-lijiahui.git && cd javaee-cd-2026-24110741072-lijiahui
 sudo CS_DB_PASSWORD='换成你的密码' bash deploy/install-ubuntu.sh            # 首次部署
 sudo bash deploy/install-ubuntu.sh --reset-db                                # 同时重置演示数据
 bash deploy/verify.sh http://localhost:8080/cs
@@ -131,7 +131,7 @@ bash deploy/verify.sh http://localhost:8080/cs
 ## 8. 方式 C：Docker Compose
 
 ```bash
-git clone https://github.com/jli077128-boop/cs-jsp.git && cd cs-jsp
+git clone https://github.com/jli077128-boop/javaee-cd-2026-24110741072-lijiahui.git && cd javaee-cd-2026-24110741072-lijiahui
 printf 'MYSQL_ROOT_PASSWORD=换一个\nCS_DB_PASSWORD=换一个\n' > .env
 docker compose up -d --build        # db: mysql:8.4（首次自动执行 db/init.sql）；app: tomcat:9.0-jdk11
 docker compose logs -f app          # 看到 Server startup in ... 即可
@@ -139,7 +139,9 @@ bash deploy/verify.sh http://localhost:8080/cs
 ```
 - 8080 被占用：`APP_PORT=8090 docker compose up -d`，访问 `http://<IP>:8090/cs/`。
 - 重置数据：`docker compose down -v`（会删除数据卷）后重新 `up`。
-- 说明：作者没有实际运行过 Docker 方案，`Dockerfile` / `docker-compose.yml` 只做过静态检查（镜像标签存在、YAML 可解析）；作者实测通过的是直接部署（Windows：方式 D；Ubuntu 虚拟机：方式 B）。如运行中遇到问题请提 issue。
+- 实测（2026-12-30，作者 Windows 电脑）：`docker compose up -d --build` 首次构建约 9 分钟（拉镜像 + Maven 下载依赖），`cs-mysql` healthy 后 `cs-app` 启动；用 8090 端口访问正常，`health.jsp` 为 UP；`docker compose down -v` 后重新 `up -d` 会重新执行 `db/init.sql`。首次实测发现数据库中文乱码（D12：镜像自动执行脚本时客户端按 latin1），`init.sql` 首行已加 `SET NAMES utf8mb4;`；**以前用旧脚本建过库的，执行 `docker compose down -v` 清掉数据卷再 `up -d`**。
+- 首次拉取 `mysql:8.4` 若报 `failed to resolve reference ... EOF`，是访问 Docker Hub 的网络问题，重试或配置镜像加速后再执行。
+- 通过映射端口访问 `health.jsp` 只返回 `status`（请求来自 Docker 网桥，不算本机，属预期）；排查时看 `docker compose logs app`。
 
 ## 8A. 方式 D：Windows 10/11 手动部署
 
@@ -158,8 +160,8 @@ D:\apache-tomcat-9.0.123\bin\version.bat
 
 **2）获取代码并打包**
 ```bat
-git clone https://github.com/jli077128-boop/cs-jsp.git
-cd cs-jsp
+git clone https://github.com/jli077128-boop/javaee-cd-2026-24110741072-lijiahui.git
+cd javaee-cd-2026-24110741072-lijiahui
 mvn -B clean package -s deploy\maven-settings.xml
 dir target\cs.war
 ```
@@ -273,7 +275,7 @@ set "CATALINA_HOME=D:\apache-tomcat-9.0.123"
 
 ### 9.10 公网部署时限制 health.jsp
 
-`health.jsp` 不需要登录，会返回 Tomcat/JDK/MySQL 版本、数据库地址和连接失败时的错误信息，适合部署时自检，但不应对公网开放。上线到公网后任选一种做法：
+`health.jsp` 不需要登录。2026-12-30 起，只有在服务器本机直连访问（`curl http://127.0.0.1:8080/cs/health.jsp`）才返回 Tomcat/JDK/MySQL 版本、数据库地址和连接失败时的错误信息；从其他机器访问、或经反向代理转发（带 `X-Forwarded-For`）时只返回 `{"status":"UP"}` 或 `DOWN`。如果还想让外网完全访问不到，可以再任选一种做法：
 
 - 前面有 Nginx 反向代理时，只允许本机访问：
 
@@ -294,6 +296,22 @@ location = /cs/health.jsp {
 
 - 报错位置在 `WITH PARSER ngram` 附近：数据库不是 MySQL 5.7.6+ / 8.x（例如 MariaDB 或很旧的 MySQL）。`init.sql` 从 V3 起给知识库建了中文全文索引，需要 MySQL 8（课程基线）。用 `SELECT VERSION();` 确认版本后改装 MySQL 8。
 - 旧库升级：不要删库，按 `db/migration/CHANGELOG.md` 顺序执行 `V2`、`V3` 脚本；`V3` 开头的 `SELECT` 如果查出数据，说明工单表里有不在枚举内的状态值，先改正再执行 `ALTER`。
+
+### 9.12 经 Nginx 反向代理后提交表单返回 403、实时聊天退回轮询
+
+2026-12-30 起系统校验写操作的来源（CSRF 防护，架构 ADR-06）：请求头 `Origin` / `Referer` 必须与 `Host` 一致。Nginx 默认把 `Host` 改成 `proxy_pass` 里的地址，会导致所有表单提交返回 403；WebSocket 还需要转发 `Upgrade` 头，否则前端退回每 2.5 秒轮询一次。
+
+```nginx
+location /cs/ {
+    proxy_pass http://127.0.0.1:8080;
+    proxy_set_header Host $host:$server_port;     # 保留浏览器访问的域名和端口，来源校验才能通过
+    proxy_http_version 1.1;                       # 以下三行：WebSocket（/cs/ws/chat）
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+}
+```
+
+改不了 Nginx 时，可以给 Tomcat 设环境变量白名单：`CS_ALLOWED_ORIGINS=cs.example.com,124.220.4.69:8080`（逗号分隔，写浏览器地址栏里的域名或 IP:端口）。
 
 ## 10. 停止与更新
 

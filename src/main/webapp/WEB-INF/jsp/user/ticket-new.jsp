@@ -12,31 +12,39 @@
     <div class="detail-grid">
         <section class="glass-strong panel rise" style="padding:26px 28px">
             <s:if test="hasActionErrors()"><div class="alert alert-error"><i class="ri-error-warning-line"></i><s:actionerror theme="simple"/></div></s:if>
+            <%-- 注解式校验（TicketCreateAction.execute 上的 @Validations）失败时，字段错误显示在各字段下方 --%>
+            <s:if test="hasFieldErrors()"><div class="alert alert-error"><i class="ri-error-warning-line"></i>填写的信息有误，请按提示修改（共 <s:property value="fieldErrors.size()"/> 处）</div></s:if>
             <s:if test="fromSession != null">
                 <div class="alert alert-ok"><i class="ri-chat-smile-3-line"></i>已关联 AI 对话「<s:property value="fromSession.title"/>」，客服可以直接查看聊天记录</div>
             </s:if>
             <%-- 参数接收方式三：ModelDriven<Ticket>。字段名直接写 title / content / category / priority / sessionId，
                  Struts 把它们注入到 TicketCreateAction.getModel() 返回的 Ticket 对象（值栈栈顶），回显时也从模型读取 --%>
             <s:form action="ticketSave" namespace="/user" method="post" theme="simple" id="ticketForm">
+                <%-- 防重复提交令牌（struts.xml 中该 Action 配了 tokenSession 拦截器），输出两个隐藏域 --%>
+                <s:token/>
                 <s:if test="fromSession != null"><s:hidden name="sessionId" value="%{fromSession.id}"/></s:if>
                 <div class="field">
                     <label>问题标题 *</label>
                     <s:textfield name="title" cssClass="input" maxlength="100" required="required" placeholder="一句话概括您的问题，例如：退款一周还没到账"/>
+                    <s:fielderror fieldName="title" theme="simple"/>
                 </div>
                 <div class="field">
                     <label>详细描述</label>
                     <s:textarea name="content" cssClass="textarea" rows="6" maxlength="2000" placeholder="请描述问题发生的时间、订单号、已经尝试过的方法等"/>
+                    <s:fielderror fieldName="content" theme="simple"/>
                 </div>
                 <div class="row-2">
                     <div class="field">
                         <label>问题分类</label>
                         <%-- list 是 List<String>：选项的值和文字相同 --%>
                         <s:select name="category" list="categories" headerKey="" headerValue="让 AI 自动识别" cssClass="select"/>
+                        <s:fielderror fieldName="category" theme="simple"/>
                     </div>
                     <div class="field">
                         <label>紧急程度</label>
                         <%-- list 是 Map：key 作为 value，value 作为显示文字 --%>
                         <s:select name="priority" list="priorities" headerKey="" headerValue="让 AI 自动判断" cssClass="select"/>
+                        <s:fielderror fieldName="priority" theme="simple"/>
                     </div>
                 </div>
                 <div class="flex gap-12 mt-8">

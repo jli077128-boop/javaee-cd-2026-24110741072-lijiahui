@@ -44,10 +44,7 @@ public final class Md {
                 type = "ol";
             }
             if (item != null) {
-                if (para.length() > 0) {
-                    out.append("<p>").append(para).append("</p>");
-                    para.setLength(0);
-                }
+                flushPara(out, para);
                 if (!type.equals(list)) {
                     if (list != null) out.append("</").append(list).append(">");
                     out.append("<").append(type).append(">");
@@ -61,17 +58,21 @@ public final class Md {
                 list = null;
             }
             if (line.isEmpty()) {
-                if (para.length() > 0) {
-                    out.append("<p>").append(para).append("</p>");
-                    para.setLength(0);
-                }
-            } else {
-                if (para.length() > 0) para.append("<br>");
-                para.append(inline(line));
+                flushPara(out, para);
+                continue;
             }
+            if (para.length() > 0) para.append("<br>");
+            para.append(inline(line));
         }
         if (list != null) out.append("</").append(list).append(">");
-        if (para.length() > 0) out.append("<p>").append(para).append("</p>");
+        flushPara(out, para);
         return out.toString();
+    }
+
+    /** 把攒着的段落（连续非空行，行间用 &lt;br&gt;）输出为一个 &lt;p&gt;，遇到列表或空行时调用 */
+    private static void flushPara(StringBuilder out, StringBuilder para) {
+        if (para.length() == 0) return;
+        out.append("<p>").append(para).append("</p>");
+        para.setLength(0);
     }
 }

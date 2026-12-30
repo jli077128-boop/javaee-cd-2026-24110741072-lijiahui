@@ -1,3 +1,5 @@
+-- 第一行固定按 utf8mb4 解析本文件：Docker 官方镜像自动执行时客户端默认 latin1，不加会把中文按 latin1 存成乱码（D12）
+SET NAMES utf8mb4;
 -- =========================================================
 -- 智服 AI —— AI 智能对话客服与工单系统  数据库初始化脚本
 -- MySQL 8.x（schema 版本 V3，变更记录见 db/migration/CHANGELOG.md）   执行方式：在 Navicat / IDEA Database / mysql 命令行里整段运行
