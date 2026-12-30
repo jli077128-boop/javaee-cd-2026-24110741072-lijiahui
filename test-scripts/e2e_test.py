@@ -333,6 +333,12 @@ s4, r = login(newa)
 check("启用 + 重置密码后可登录", r.status_code == 302, r.status_code)
 
 r = admin.get(BASE + "/logout.action", allow_redirects=False)
+check("GET 访问退出地址不会退出（防外站链接让用户被动下线）",
+      admin.get(BASE + "/admin/dashboard.action", allow_redirects=False).status_code == 200, r.status_code)
+r = admin.post(BASE + "/logout.action", headers={"Origin": "http://evil.example.com"}, allow_redirects=False)
+check("外站 POST 退出被 CSRF 拦截", r.status_code == 403 and
+      admin.get(BASE + "/admin/dashboard.action", allow_redirects=False).status_code == 200, r.status_code)
+r = admin.post(BASE + "/logout.action", allow_redirects=False)
 r2 = admin.get(BASE + "/admin/dashboard.action", allow_redirects=False)
 check("退出登录后无法访问后台", r2.status_code == 302 and "/login" in r2.headers.get("Location", ""), r2.headers)
 
