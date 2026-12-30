@@ -596,6 +596,18 @@ check("重复提交：注册同一令牌两次，第二次返回同样的跳转�
       r1.status_code == 302 and r2.status_code == 302 and r1.headers.get("Location") == r2.headers.get("Location"),
       (r1.status_code, r2.status_code, r2.text[:200]))
 
+# ---------------- 健康检查只对本机显示详情、看板按天聚合 ----------------
+r = requests.get(BASE + "/health.jsp")
+check("health.jsp 本机直连显示数据库详情", r.status_code == 200 and '"db"' in r.text and '"mysqlVersion"' in r.text, r.text[:200])
+r = requests.get(BASE + "/health.jsp", headers={"X-Forwarded-For": "203.0.113.9"})
+check("health.jsp 经代理转发（外部请求）只返回 status", r.status_code == 200 and r.json() == {"status": "UP"}, r.text[:200])
+admin2, _ = login("admin")
+st = admin2.get(BASE + "/api/admin/stats.action").json()["data"]
+tr, kp = st["trend"], st["kpi"]
+check("看板趋势 7 天且 AI + 人工 = 总数", len(tr["days"]) == 7 and all(a + h == t for a, h, t in zip(tr["ai"], tr["human"], tr["total"])), tr)
+check("看板 KPI 与趋势一致（今日 = 最后一天，本周 = 7 天合计）",
+      kp["todaySessions"] == tr["total"][6] and kp["weekSessions"] == sum(tr["total"]) and 0 <= kp["avgRating"] <= 5, kp)
+
 passed = sum(1 for _, ok, _ in results if ok)
 print(f"\n==== {passed}/{len(results)} passed ====")
 for n, ok, info in results:
