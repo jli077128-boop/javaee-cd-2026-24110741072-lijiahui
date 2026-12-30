@@ -4,8 +4,11 @@ import com.kmu.cs.dao.BaseDao;
 import com.kmu.cs.dao.ChatSessionDao;
 import com.kmu.cs.entity.ChatSession;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 public class ChatSessionDaoImpl extends BaseDao implements ChatSessionDao {
 
@@ -55,8 +58,15 @@ public class ChatSessionDaoImpl extends BaseDao implements ChatSessionDao {
     }
 
     @Override
-    public List<ChatSession> listSince(LocalDateTime from) {
-        return query("SELECT * FROM chat_session WHERE start_time >= ?", MAPPER, from);
+    public Map<LocalDate, long[]> dailyCounts(LocalDateTime from) {
+        // 以前是把 7 天的会话全部查出来在 Java 里分组，会话越多读进内存的越多（架构设计说明书 5.1 第 4 项）；
+        // 改为数据库按天聚合，固定最多返回 7 行
+        Map<LocalDate, long[]> m = new LinkedHashMap<>();
+        query("SELECT DATE(start_time) d, COUNT(*), SUM(ai_solved = 1), SUM(rating IS NOT NULL), IFNULL(SUM(rating), 0) "
+                        + "FROM chat_session WHERE start_time >= ? GROUP BY DATE(start_time)",
+                rs -> m.put(rs.getDate(1).toLocalDate(), new long[]{rs.getLong(2), rs.getLong(3), rs.getLong(4), rs.getLong(5)}),
+                from);
+        return m;
     }
 
     @Override
