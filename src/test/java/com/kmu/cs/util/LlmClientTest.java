@@ -10,6 +10,13 @@ import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import java.util.ArrayList;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -25,6 +32,7 @@ class LlmClientTest {
     private String base;
     private final AtomicReference<String> lastBody = new AtomicReference<>();
     private final AtomicReference<String> lastAuth = new AtomicReference<>();
+    private final AtomicInteger hits = new AtomicInteger();
     private volatile int status = 200;
     private volatile long delayMs = 0;
     private volatile String reply = "{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":\"您好，退款 1-3 个工作日到账\"}}]}";
@@ -33,6 +41,7 @@ class LlmClientTest {
     void start() throws Exception {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/v1/chat/completions", ex -> {
+            hits.incrementAndGet();
             lastBody.set(new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
             lastAuth.set(ex.getRequestHeaders().getFirst("Authorization"));
             try { Thread.sleep(delayMs); } catch (InterruptedException ignored) { }
@@ -41,6 +50,7 @@ class LlmClientTest {
             ex.getResponseBody().write(out);
             ex.close();
         });
+        server.setExecutor(Executors.newFixedThreadPool(32)); // 默认单线程，测限流要能同时处理多个请求
         server.start();
         base = "http://127.0.0.1:" + server.getAddress().getPort() + "/v1";
     }
@@ -80,6 +90,38 @@ class LlmClientTest {
     void malformedReplyThrows() {
         reply = "{\"choices\":[]}";
         assertThrows(Exception.class, () -> LlmClient.chat(base, "k", "m", 5, msgs()));
+    }
+
+    @Test
+    void concurrentCallsBeyondLimitFailFastInsteadOfQueueing() throws Exception {
+        delayMs = 1500;
+        Semaphore permits = new Semaphore(20);
+        ExecutorService pool = Executors.newFixedThreadPool(25);
+        List<Future<String>> fs = new ArrayList<>();
+        for (int i = 0; i < 25; i++) {
+            Callable<String> c = () -> {
+                try {
+                    return LlmClient.chat(permits, base, "k", "m", 5, msgs());
+                } catch (LlmClient.BusyException e) {
+                    return "BUSY";
+                }
+            };
+            fs.add(pool.submit(c));
+        }
+        int busy = 0;
+        for (Future<String> f : fs) if ("BUSY".equals(f.get())) busy++;
+        pool.shutdown();
+        assertEquals(5, busy, "超过 20 个的请求应立即退回");
+        assertEquals(20, hits.get(), "真正发到大模型的只有 20 个");
+        assertEquals(20, permits.availablePermits(), "请求结束后许可全部归还");
+    }
+
+    @Test
+    void permitReleasedAfterFailure() {
+        status = 500;
+        Semaphore permits = new Semaphore(1);
+        assertThrows(RuntimeException.class, () -> LlmClient.chat(permits, base, "k", "m", 5, msgs()));
+        assertEquals(1, permits.availablePermits());
     }
 
     @Test
