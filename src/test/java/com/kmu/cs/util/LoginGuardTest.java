@@ -50,4 +50,19 @@ class LoginGuardTest {
         assertEquals(0, guard.lockedMinutesLeft("user02"), "锁一个账号不影响其他账号");
         assertEquals(0, guard.lockedMinutesLeft(null));
     }
+
+    @Test
+    void failuresFarApartDoNotAccumulate() {
+        for (int i = 0; i < 4; i++) guard.recordFailure("user01");
+        now.addAndGet(15 * 60_000L + 1);
+        assertEquals(4, guard.recordFailure("user01"), "距上次失败超过 15 分钟，重新计数");
+    }
+
+    @Test
+    void floodingRandomNamesCannotResetActiveCounter() {
+        for (int i = 0; i < 4; i++) guard.recordFailure("user01");
+        for (int i = 0; i < 10_001; i++) guard.recordFailure("random" + i); // 触发清理
+        guard.recordFailure("random-last");
+        assertEquals(0, guard.recordFailure("user01"), "清理不能清掉进行中的计数，第 5 次仍触发锁定");
+    }
 }
