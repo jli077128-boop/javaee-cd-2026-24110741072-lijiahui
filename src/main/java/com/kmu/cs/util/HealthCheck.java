@@ -7,6 +7,8 @@ import java.sql.ResultSet;
 import java.sql.Statement;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import javax.servlet.http.HttpServletRequest;
+import java.net.InetAddress;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Properties;
@@ -15,6 +17,9 @@ import java.util.Properties;
  * 部署后健康检查：/cs/health.jsp 调用。
  * 返回应用版本、运行环境（JDK / Tomcat）、数据库连通性与 MySQL 版本、业务表数量。
  * 不需要登录，也不输出任何账号密码，可以给 deploy/verify.sh 或监控用。
+ *
+ * 详细信息（版本、数据库地址、错误原文）只给本机直连的请求；其他来源只返回 status（安全自查表 S14）。
+ * 经反向代理转发的请求虽然来自 127.0.0.1，但带有 X-Forwarded-For，同样按外部请求处理。
  */
 public final class HealthCheck {
     private HealthCheck() {
@@ -63,6 +68,23 @@ public final class HealthCheck {
         db.put("configSource", DBUtil.configSource());
         m.put("db", db);
         m.put("time", LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
+        return m;
+    }
+
+    /** 本机直连（127.0.0.1 / ::1）且不是代理转发的请求，才能看到详细信息 */
+    public static boolean isLocal(HttpServletRequest req) {
+        if (req.getHeader("X-Forwarded-For") != null || req.getHeader("Forwarded") != null) return false;
+        try {
+            return InetAddress.getByName(req.getRemoteAddr()).isLoopbackAddress();
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** 给外部请求看的版本：只有 UP / DOWN */
+    public static Map<String, Object> brief(Map<String, Object> full) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("status", full.get("status"));
         return m;
     }
 
