@@ -25,6 +25,31 @@ def login(u, p="123456"):
     return s, r
 
 
+# 提交工单、注册两个表单配了 tokenSession 防重复提交：提交前先打开表单页取令牌（和浏览器行为一致）。
+# 统一在这里补，下面的用例照常 post；要测「不带令牌」时传 no_token=True。
+TOKEN_FORMS = {"/user/ticketSave.action": "/user/ticketNew.action", "/register.action": "/registerForm.action"}
+
+
+def form_token(s, form_path):
+    html = s.get(BASE + form_path).text
+    name = re.search(r'name="struts.token.name" value="([^"]+)"', html).group(1)
+    value = re.search(r'name="%s" value="([^"]+)"' % re.escape(name), html).group(1)
+    return {"struts.token.name": name, name: value}
+
+
+_session_post = requests.Session.post
+
+
+def _post_with_token(self, url, data=None, no_token=False, **kw):
+    path = url[len(BASE):] if url.startswith(BASE) else url
+    if path in TOKEN_FORMS and isinstance(data, dict) and not no_token and "struts.token.name" not in data:
+        data = {**data, **form_token(self, TOKEN_FORMS[path])}
+    return _session_post(self, url, data=data, **kw)
+
+
+requests.Session.post = _post_with_token
+
+
 def page(s, path, must=None, name=None):
     r = s.get(BASE + path)
     ok = r.status_code == 200 and not bad_page(r.text) and (must is None or must in r.text)
@@ -544,6 +569,26 @@ ex("问答问题 201 字", admin, "/admin/kb_articleSave.action", {"categoryId":
 ex("问答关键词 201 字", admin, "/admin/kb_articleSave.action", {"categoryId": 1, "question": "q", "answer": "a", "keywords": "k" * 201}, "关键词不能超过 200 个字")
 ex("问答分类不存在", admin, "/admin/kb_articleSave.action", {"categoryId": BIG, "question": "q", "answer": "a"}, "分类不存在")
 ex("分类名称为空", admin, "/admin/kb_categorySave.action", {"name": " "}, "分类名称不能为空")
+
+# ---------------- 防重复提交（tokenSession） ----------------
+tk = form_token(user, "/user/ticketNew.action")
+dup = {"title": "防重复提交：连点两次提交", "content": "同一个令牌提交两次", **tk}
+r1 = user.post(BASE + "/user/ticketSave.action", data=dup, allow_redirects=False)
+r2 = user.post(BASE + "/user/ticketSave.action", data=dup, allow_redirects=False)
+check("重复提交：同一令牌两次都跳到同一张工单", r1.status_code == 302 and r1.headers.get("Location") == r2.headers.get("Location"),
+      (r1.status_code, r1.headers.get("Location"), r2.headers.get("Location")))
+check("重复提交：我的工单里只多一张", user.get(BASE + "/user/tickets.action").text.count("防重复提交：连点两次提交") == 1, "")
+r = user.post(BASE + "/user/ticketSave.action", data={"title": "防重复提交：不带令牌", "content": "x"}, no_token=True)
+check("重复提交：不带令牌回到表单并提示", "表单已经提交过或已失效" in r.text and not bad_page(r.text), r.text[:200])
+check("重复提交：不带令牌没有建单", "防重复提交：不带令牌" not in user.get(BASE + "/user/tickets.action").text, "")
+v2 = requests.Session()
+regd = {"user.username": "dup" + str(random.randint(10000, 99999)), "user.password": "abc123", "confirm": "abc123",
+        **form_token(v2, "/registerForm.action")}
+r1 = v2.post(BASE + "/register.action", data=regd, allow_redirects=False)
+r2 = v2.post(BASE + "/register.action", data=regd, allow_redirects=False)
+check("重复提交：注册同一令牌两次，第二次返回同样的跳转而不是「已被注册」",
+      r1.status_code == 302 and r2.status_code == 302 and r1.headers.get("Location") == r2.headers.get("Location"),
+      (r1.status_code, r2.status_code, r2.text[:200]))
 
 passed = sum(1 for _, ok, _ in results if ok)
 print(f"\n==== {passed}/{len(results)} passed ====")
