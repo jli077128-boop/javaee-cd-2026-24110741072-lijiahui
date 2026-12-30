@@ -177,9 +177,9 @@ gitGraph
 
 | package | namespace | 拦截器栈 | 说明 |
 | --- | --- | --- | --- |
-| `cs-default`（abstract） | — | 定义 `auth` 拦截器和 `loginStack / userStack / agentStack / adminStack` | 继承 `json-default`；全局结果 `login / forbidden / notfound / input / error`；全局异常映射 `java.lang.Exception → error` |
-| `public` | `/` | defaultStack | `login`、`logout`、`registerForm`、`register` |
-| `user` | `/user` | userStack（role=USER） | `home`、`chat`、`kb`、`kbDetail`、`tickets`、`ticketNew`、`ticketSave` |
+| `cs-default`（abstract） | — | 定义 `auth`（登录 / 角色）、`csrf`（来源校验）、`formToken`（防重复提交）拦截器和 `publicStack / loginStack / userStack / agentStack / adminStack`，每个栈最前面是 `csrf` | 继承 `json-default`；全局结果 `login / forbidden / notfound / input / error`；全局异常映射 `java.lang.Exception → error` |
+| `public` | `/` | publicStack（csrf + defaultStack）；`register` 另加 `formToken` | `login`、`logout`（只接受 POST）、`registerForm`、`register` |
+| `user` | `/user` | userStack（role=USER）；`ticketSave` 另加 `formToken` | `home`、`chat`、`kb`、`kbDetail`、`tickets`、`ticketNew`、`ticketSave` |
 | `ticket` | `/ticket` | loginStack（role=ANY） | `detail`、`update`（三种角色共用的工单详情） |
 | `agent` | `/agent` | agentStack（role=AGENT） | `workbench`、`tickets` |
 | `admin` | `/admin` | adminStack（role=ADMIN） | `dashboard`、`tickets`、`ticketAssign`、`users`、`user_*`、`kb`、`kb_*`、`kbBatchForm`、`kbBatch` |
