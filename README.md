@@ -49,7 +49,7 @@
 
 1. 从 `main` 拉分支：`git checkout main && git pull && git checkout -b hotfix/ticket-assign-closed`
 2. 只修这一个问题，并补一条能复现它的测试用例（e2e 或单元测试）。
-3. 提交信息用 `hotfix(范围): 说明`，例如 `hotfix(ticket): 修复已关闭工单仍可分配`。
+3. 提交信息用 `fix(范围): 说明`，例如 `fix(ticket): 修复已关闭工单仍可分配`（是不是紧急修复由分支名 `hotfix/…` 体现，提交类型只用课程规定的六种）。
 4. 本地跑 `mvn test` 与 `python3 test-scripts/e2e_test.py` 全部通过。
 5. 开 PR 合入 `main`，在 `main` 上打补丁标签（如 `v0.5.1`），推送后在课程平台点「版本更新提醒」。
 6. 再把 `hotfix/…` 合入 `dev`（或在 `dev` 上 `git cherry-pick`），保证下个版本不会把问题带回来，最后删除 hotfix 分支。
@@ -62,7 +62,7 @@ gitGraph
     commit id: "feat: 进行中的功能"
     checkout main
     branch hotfix/ticket-assign-closed
-    commit id: "hotfix(ticket): 修复"
+    commit id: "fix(ticket): 修复"
     checkout main
     merge hotfix/ticket-assign-closed tag: "v0.5.1"
     checkout dev
@@ -72,23 +72,22 @@ gitGraph
 
 #### 提交信息
 
-格式：`类型(范围): 说明`。说明要写清楚改了什么，不能只写「修改bug」「更新」「update」。
+格式：`类型(范围): 说明`，类型只用课程《设计方案》规定的六种：`feat`、`fix`、`refactor`、`docs`、`test`、`chore`。说明要写清楚改了什么、为什么，不能只写「修改bug」「更新」「update」。
 
 | 类型 | 用途 | 示例 |
 | --- | --- | --- |
 | `feat` | 新功能 | `feat(kb): 知识库搜索改用全文检索并按相关度排序` |
 | `fix` | 修复缺陷 | `fix(ticket): 用户只能在已解决后确认关闭工单` |
-| `hotfix` | 已发布版本的紧急修复（见上） | `hotfix(login): 修复禁用账号仍能登录` |
 | `docs` | 文档 | `docs(需求): 补全 UC01–UC15 流程图` |
 | `refactor` | 重构，不改变功能 | `refactor(action): 抽取 JsonAction 基类` |
 | `test` | 测试代码 | `test(e2e): 补充 Struts 校验专项用例` |
-| `perf` | 性能优化 | `perf(db): 为工单列表增加联合索引` |
-| `build` / `ci` | 构建、依赖、部署脚本 | `build(docker): Tomcat 启动参数增加时区` |
-| `chore` | 其他杂项（目录调整、配置） | `chore(repo): 调整 .gitignore` |
+| `chore` | 构建、依赖、部署脚本、配置等杂项（性能优化按改动性质用 `feat` / `refactor`） | `chore(docker): Tomcat 启动参数增加时区` |
 
 强制检查：克隆后执行一次 `git config core.hooksPath .githooks`，之后不符合格式或说明过于笼统的提交会被 `.githooks/commit-msg` 拒绝（合并、回滚提交自动放行）。
 
-历史说明：2026-12-28 用该钩子检查全部历史提交，有 9 条在统一规范之前（2026-11-03 至 2026-12-01）使用了 `deploy:`、`config:`、`security:` 前缀或没有前缀，按现在的规范应分别写成 `build(deploy):`、`chore(config):`、`fix(security):`、`feat:`。这些提交已推送并被平台抽样，改写历史会改变提交哈希，因此保留原样，只在这里说明；之后的提交全部经过钩子检查。
+历史说明：2026-12-28 用该钩子检查全部历史提交，有 9 条在统一规范之前（2026-11-03 至 2026-12-01）使用了 `deploy:`、`config:`、`security:` 前缀或没有前缀，按现在的规范应分别写成 `chore(deploy):`、`chore(config):`、`fix(security):`、`feat:`。这些提交已推送并被平台抽样，改写历史会改变提交哈希，因此保留原样，只在这里说明。
+
+2026-12-30 复查发现：钩子最初还放行了 `hotfix`、`build`、`perf`、`style`、`ci` 五种类型，与课程规定的六种不一致，历史上有 3 条 `build(...)`、1 条 `hotfix(...)`。当天起钩子只放行六种类型。按课程六种类型严格统计，`main`（`92f07a5`）的非合并提交规范率为 71 / 84 = 84.5 %；只看格式（含上述 5 种）为 75 / 84 = 89.3 %。整改计划里早先写的 91.3 %（95 / 104）是按「只看格式」口径统计的，以这里的数字为准。
 
 #### 里程碑标签
 
