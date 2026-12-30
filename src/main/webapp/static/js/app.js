@@ -84,7 +84,13 @@
       try {
         ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + CTX + '/ws/chat');
       } catch (e) { startPoll(); return; }
-      ws.onopen = () => { retry = 0; stopPoll(); setMode('ws'); ping = setInterval(() => ws.readyState === 1 && ws.send('ping'), 25000); };
+      ws.onopen = () => {
+        // D13: on RE-connect, pull once with afterId so messages pushed while the socket was down are not lost
+        const reconnect = mode === 'poll';
+        retry = 0; stopPoll(); setMode('ws');
+        if (reconnect && pollFn) pollFn().catch(() => {});
+        ping = setInterval(() => ws.readyState === 1 && ws.send('ping'), 25000);
+      };
       ws.onmessage = e => { try { const d = JSON.parse(e.data); if (d.type !== 'pong' && d.type !== 'hello') onEvent(d); } catch (err) {} };
       ws.onclose = () => {
         clearInterval(ping);

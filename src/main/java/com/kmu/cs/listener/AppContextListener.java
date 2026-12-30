@@ -1,5 +1,6 @@
 package com.kmu.cs.listener;
 
+import com.kmu.cs.job.TicketAutoCloseJob;
 import com.kmu.cs.util.DBUtil;
 import com.kmu.cs.util.LlmClient;
 import javax.servlet.ServletContext;
@@ -22,11 +23,15 @@ public class AppContextListener implements ServletContextListener {
         ctx.setAttribute("appName", "智服 AI");
         ctx.setAttribute("llmEnabled", LlmClient.enabled());
         ctx.setAttribute("onlineCount", 0);
+        // 连接池就绪后再启动定时任务；页面用 autoCloseHours 提示用户「超过 N 小时未确认将自动关闭」
+        ctx.setAttribute("autoCloseHours", TicketAutoCloseJob.hours());
+        TicketAutoCloseJob.start();
         ctx.log("[智服 AI] 应用启动完成，连接池已初始化；大模型：" + (LlmClient.enabled() ? "已配置" : "未配置（使用知识库匹配）"));
     }
 
     @Override
     public void contextDestroyed(ServletContextEvent e) {
+        TicketAutoCloseJob.stop();
         DBUtil.shutdown();
         try {
             com.mysql.cj.jdbc.AbandonedConnectionCleanupThread.checkedShutdown();

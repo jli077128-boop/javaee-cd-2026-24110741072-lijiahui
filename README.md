@@ -457,8 +457,9 @@ export CS_LLM_BASE_URL=https://api.deepseek.com/v1 CS_LLM_API_KEY=sk-你的key C
 
 `test-scripts/` 中是自动化测试（Python 3 + `requests`、`websocket-client`、`playwright`；`ui_test.py` 默认使用 `/usr/bin/chromium`，可用环境变量 `CHROMIUM` 指定）：
 
-- `e2e_test.py`：225 项 HTTP + WebSocket 测试（2026-12-30 全新建库实测 225 / 225；另有 `mvn test` 单元测试 83 项（12 个测试类，Service 用手写假 DAO，不连数据库），83 / 83 通过，单元行覆盖 31.3 %；JaCoCo 单元 + e2e 合并行覆盖 92.4 %、分支 76.2 %；Docker Compose 部署 2026-12-30 本人实测通过） —— 原有业务全流程（三种角色、AI 问答、工单流转、转人工实时聊天、知识库 / 用户 / 工单管理），以及 Struts 专项：拦截器登录跳转与回跳、403 forbidden、注册字段校验、DateConverter 合法 / 非法日期、`List<KbArticle>` 批量保存与校验、ModelDriven 回显与防篡改、注解式校验、OGNL 页面、json 结果、excludePattern；安全专项（CSRF 来源校验、WebSocket 跨站劫持、登录失败锁定）；异常分支专项（工单分配 / 状态 / 备注的拒绝路径、会话越权、账号与知识库校验）。
+- `e2e_test.py`：225 项 HTTP + WebSocket 测试（2026-12-30 全新建库实测 225 / 225；另有 `mvn test` 单元测试 91 项（14 个测试类，Service 用手写假 DAO，不连数据库），91 / 91 通过，单元行覆盖 31.8 %；JaCoCo 单元 + e2e 合并行覆盖 92.3 %、分支 75.9 %；Docker Compose 部署 2026-12-30 本人实测通过） —— 原有业务全流程（三种角色、AI 问答、工单流转、转人工实时聊天、知识库 / 用户 / 工单管理），以及 Struts 专项：拦截器登录跳转与回跳、403 forbidden、注册字段校验、DateConverter 合法 / 非法日期、`List<KbArticle>` 批量保存与校验、ModelDriven 回显与防篡改、注解式校验、OGNL 页面、json 结果、excludePattern；安全专项（CSRF 来源校验、WebSocket 跨站劫持、登录失败锁定）；异常分支专项（工单分配 / 状态 / 备注的拒绝路径、会话越权、账号与知识库校验）。
 - `ui_test.py`：25 项真实浏览器测试并截图（`screenshots/01~21`）。
+- 第 3 轮评语专项（2026-12-30 全部通过）：`autoclose_test.py` 已解决超时自动关闭 6 项（需设 `CS_TICKET_AUTO_CLOSE_INTERVAL_SECONDS=3`）、`xss_test.py` 批量导入 XSS 12 项、`ws_reconnect_test.py` WebSocket 断线恢复 6 项；性能对比脚本 `index_write_bench.py`、`framework_bench.py`，结果见测试报告 5.1.1、5.4。
 
 运行方法：`python3 test-scripts/e2e_test.py http://localhost:8080/cs`（需先部署好应用并导入演示数据）。
 

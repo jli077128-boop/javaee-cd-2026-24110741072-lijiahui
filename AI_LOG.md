@@ -33,6 +33,7 @@
 | 17 | 2026-12-30 | Hark | 复查 / 安全 / 测试 / 文档 | 把四份课程文件和两轮评语从头到尾重读，逐条对照仓库找剩余缺口 | 「记下这些差的，再根据这些看看还差什么」；之后「除开必须要我自己弄的，全弄」「慢慢来，稳定为主」 | 13 项缺口清单（查缺补漏记录第 5 节）；tokenSession 防重复提交、退出改 POST、大模型环境变量、`LlmClientTest`、200 并发与连接池对比、十倍容量分析、整改计划完成时间、必备 / 扩展与操作步数、AI_LOG 工具列、提交钩子收紧 | 采纳。AI 初版把 `tokenSession` 放在拦截器栈末尾，实测注册重复提交时先被校验拦下、提示「账号已被注册」，改为放在校验之前；第一次压测与流程图渲染同时运行占用 CPU，结果作废整组重跑；容量分析里列表分页、看板 SQL 聚合只写建议不改代码（答辩前求稳）；`v0.3` 标签不补打（避免伪造时序） |
 | 18 | 2026-12-30 | Hark | 性能 / 安全 / 测试 / 文档 | 落地容量分析指出的改进，并做最终一轮回归、同步全部文档中的测试数字 | 「大模型限流、health 详情只对本机、看板改 SQL 聚合」，要求改前改后数据一致、每项单独提交；之后全新建库跑 e2e + 单元 + UI + JaCoCo 合并，只写真实数字 | 大模型同时调用限流（默认 20）与超时 10 s、`health.jsp` 外部只返回 status、看板按天 `GROUP BY`；`LlmClientTest` 限流 2 项、e2e 4 项（TC-DEP-04/05、TC-ADM-06/07）；测试报告、用例集、回归记录、README、工程总结、AI 使用说明、PPT 第 9/12 页、查缺补漏第 6 节 | 采纳。最终回归合并覆盖率比上一轮略降（行 91.4 → 91.3 %、分支 73.1 → 72.8 %），原因是新增代码的部分分支 e2e 未触发，如实记录，未为凑数字补用例；列表分页本人选择暂不做 |
 | 19 | 2026-12-30 | Hark | 测试 / 重构 / 部署 / 文档 | 让 Service 能用测试替身做单元测试，并记录本人 Docker 实测 | 「每个 ServiceImpl 加接收 DAO 接口的构造器，无参构造器和 ServiceFactory 不改，用手写假 DAO 补 Ticket、Chat 单元测试（状态流转、权限、数据库异常回滚），单元行覆盖到 30 % 以上」；本人本机直接部署与 Docker Compose 实测后把结果写进文档 | 6 个 ServiceImpl 构造器 + `Tx` 事务接口；`FakeDaos`；`TicketServiceImplTest` 20、`ChatServiceImplTest` 13、`UserServiceImplTest` 7；测试报告、用例集（TC-DEP-06）、回归记录、整改计划 P1/P3、架构评审 R2/R3 跟进、查缺补漏第 7 节、README、DEPLOY、工程总结、AI 使用说明、PPT 第 9/12 页 | 采纳。只补 Ticket、Chat 时单元行覆盖不到 30 %，又加了 `UserServiceImplTest`；AI 模式提问经 `ServiceFactory` 取知识库服务，为不破坏 `ServiceFactoryTest` 约束没有注入，仍靠 e2e；Docker 由本人在 Windows 电脑实测并定位中文乱码（D12），AI 只整理结果、在沙箱复现并提交修复 |
+| 20 | 2026-12-30 | Hark | 评审整改 / 功能 / 测试 / 文档 | 回应第 3 轮评语 10 条 | 「逐条核对代码，没有的功能真做，已有的补说明并给位置，没做过的如实说明不补造；第 1 条超时自动关闭真做，第 9 条 Struts 与 Servlet 对比要真实测量」（第 1、9 条的做法由本人选定） | 超时自动关闭（`TicketAutoCloseJob` + 条件更新 + 单张事务）与 8 个单元测试；`autoclose_test.py`、`xss_test.py`、`ws_reconnect_test.py`、`index_write_bench.py`、`framework_bench.py`（+ `src/test` 中的对比 Servlet）；修复 D13（重连不补拉丢消息）；需求、接口、架构（会话恢复、核心类图）、测试报告、安全自查表、AI_LOG #6、第 3 轮评语回应 | 评语中 3 处与事实不符（未用 JMeter、未写自定义校验器、类图缺失而非写错）按事实回应；D13 由新写的断线测试发现，修复前后对比写入缺陷登记；Servlet 版未入库，只能做控制层对比，局限写在测试报告 5.4；全部经 V-22 全新建库回归 |
 
 ## #6 重构详情：Servlet → Struts 2
 
@@ -133,7 +134,37 @@ AI 给出的方案与本项目实际采用的写法：
 
 3. **编程式**：需要查库的「账号已被注册」留在 `RegisterAction.validate()`；带日期区间的管理员工单筛选用 `validateExecute()`；批量新增 `AdminKbBatchAction.validate()` 按行下标 `articles[i].xxx` 加字段错误。
 
-评语中举例的 `@RequiredFieldValidator` 注解写法**本项目没有使用**：`TicketAction` 只是工单详情页的操作入口，字段校验在 Service 层（状态机、remark 必填）完成；全项目统一用 XML + `validate()`，避免注解与 XML 两套风格混用。对应测试：e2e「校验：fieldexpression（OGNL）两次密码不一致」及 TC-VAL-01 ~ 17。
+4. **注解式**（2026-12-30 起，`fd27241`，AI_LOG #16）：第 2 轮回应时写的是「全项目统一用 XML + `validate()`，没用注解」；之后查缺补漏按评分要点把**提交工单**改成注解式（评语举例的是 `TicketAction`，但该类只是详情页操作入口，真正接收表单的是 `TicketCreateAction`）。实际代码（`execute()` 上）：
+
+```java
+@Validations(
+        requiredStrings = @RequiredStringValidator(fieldName = "title", message = "请填写问题标题"),
+        stringLengthFields = {
+                @StringLengthFieldValidator(fieldName = "title", maxLength = "100", message = "标题不能超过 ${maxLength} 个字"),
+                @StringLengthFieldValidator(fieldName = "content", maxLength = "2000", trim = false,
+                        message = "问题描述不能超过 ${maxLength} 个字")
+        },
+        fieldExpressions = {
+                @FieldExpressionValidator(fieldName = "category",
+                        expression = "category == null || category == '' || categories.contains(category)",
+                        message = "问题分类不正确，请从下拉框中选择"),
+                @FieldExpressionValidator(fieldName = "priority",
+                        expression = "priority == null || priority == '' || priorities.containsKey(priority)",
+                        message = "紧急程度不正确，请从下拉框中选择")
+        })
+public String execute() { … }
+```
+
+   约束写在类注释里：ModelDriven 时 fieldName 不加 `ticket.` 前缀；`input()` 打开表单不触发校验；`TicketServiceImpl.doCreate` 保留同样的检查作为兜底（Service 还会被客服建单等非表单入口调用）。对应 e2e「注解校验」7 项。
+
+#### 自定义校验器（第 3 轮评语补充）
+
+评语建议补 `@CustomValidator` 的实现过程与校验规则文件。**本项目没有写自定义校验器**，也就没有对应的生成记录，这里如实说明原因而不补造：
+
+- 自定义校验器（继承 `FieldValidatorSupport`，在 `validators.xml` 注册后用 `@CustomValidator(type=…)` 或 XML `<field-validator type=…>` 引用）适合「多个 Action 重复使用的同一条规则」。本项目的字段规则都能用内置校验器表达：必填 / 长度 / 正则用 `requiredstring`、`stringlength`、`regex`，跨字段与字典检查用 `fieldexpression`（OGNL）。
+- 需要查数据库的规则（账号是否已注册、分类是否存在）放在 `validate()` 与 Service 层：校验器里查库会绕过 Service 的事务与缓存，也不便单元测试。
+- 校验规则文件实际只有一个：`src/main/resources/com/kmu/cs/action/RegisterAction-validation.xml`（上面第 1、2 点）；工单表单用注解（第 4 点）；其余用 `validate()`（第 3 点）。
+
 
 本人在重构中的取舍：没有引入 Spring 做依赖注入（课程未讲，用 `ServiceFactory` 单例代替）；Struts 7 是 jakarta 命名空间，不符合 Tomcat 9 基线，选 6.12.0。
 
@@ -177,6 +208,7 @@ AI 给出的方案与本项目实际采用的写法：
 | V-19 | 防重复提交、退出 POST、大模型客户端、容量数据（#17） | 全新建库 e2e + `mvn test` + `ui_test.py` + JaCoCo；`perf_test.py` 连接池 20 / 40 各两轮、200 并发两轮 | e2e 221 / 221、单元 41 / 41、UI 25 / 25；行 91.4 %、分支 73.1 %；200 并发错误率 0 | `tokenSession` 位置问题见 #17；连接池 40 与 20 差别在波动范围内，未调整 |
 | V-20 | 大模型限流、health 详情只对本机、看板按天聚合（#18） | 每项前重新执行 `db/init.sql`；`mvn package`（单元 + JaCoCo）→ Tomcat 挂 JaCoCo 代理跑 e2e → 重建库跑 `ui_test.py` → `jacococli merge`；JDK 21.0.13（`--release 11`）、MySQL 8.0.40、Tomcat 9.0.98 | e2e 225 / 225、单元 43 / 43（9 个类）、UI 25 / 25、JS / HTTP 错误 0；单元 + e2e 合并行 91.3 %（1895 / 2075）、分支 72.8 %（779 / 1070）、方法 93.9 %；单元单独行 12.2 %；看板改前改后数据逐项一致 | 第一次把 UI 也挂在同一代理下，合并为 91.8 % / 73.5 %，与以往「单元 + e2e」口径不同，又单独重跑一次 e2e 取同口径数字写入文档 |
 | V-21 | Service 构造器注入与假 DAO 单元测试（#19）；Docker Compose（#9） | 沙箱：每项前重新执行 `db/init.sql`，`mvn package`（单元 + JaCoCo，不设 `CS_DB_*`）→ e2e → 重建库 `ui_test.py` → 合并覆盖率，环境同 V-20。本人 Windows 电脑：拉取 `231137b` 后 JDK 11.0.33 + Tomcat 9.0.123 + MySQL 8.4.13 直接部署；`docker compose up -d --build`、`down -v` 后重建 | 单元 83 / 83（12 个类）、e2e 225 / 225、UI 25 / 25；单元行 31.3 %（656 / 2099）；单元 + e2e 合并行 92.4 %、分支 76.2 %、方法 94.3 %；本机直接部署与 Docker 均 `health.jsp` UP，Docker 重建后中文正常 | V-06 遗留的 Docker 未验证到此关闭；首次拉 `mysql:8.4` 网络 EOF，重试成功。**本人实测发现 AI 生成的 compose 方案有缺陷**：文档要求导入加 `--default-character-set=utf8mb4`，但镜像自动执行 `init.sql` 带不了该参数，中文存成乱码（D12），本人定位并在 `init.sql` 首行加 `SET NAMES utf8mb4` 修复 |
+| V-22 | 第 3 轮评语整改（#20） | 沙箱，HEAD `51e8846`：`run_regression.sh`（每项前重新执行 `db/init.sql`；单元 + JaCoCo → e2e → UI → 合并）后，再分别全新建库跑三个专项脚本（Tomcat 设 `CS_TICKET_AUTO_CLOSE_INTERVAL_SECONDS=3`）；性能对比各 3 轮取中位数；mermaid-cli 11 渲染需求、接口、架构三份文档全部图；环境同 V-20 | 单元 91 / 91（14 个类）、e2e 225 / 225、UI 25 / 25；`autoclose_test.py` 6 / 6、`xss_test.py` 12 / 12、`ws_reconnect_test.py` 6 / 6（修复 D13 前 4 / 6）；单元行 31.8 %（683 / 2147）；单元 + e2e 合并行 92.3 %、分支 75.9 %、方法 93.7 %；图 24 / 24 渲染成功 | 合并覆盖率比 V-21 略降（行 −0.1、分支 −0.3 个百分点），原因是新增定时任务在 e2e 期间不执行，已在测试报告第 4 节说明 |
 | V-11 | 性能测试脚本本身（#13） | 第一次运行出现 5 % 登录失败，排查日志 | — | 原因是脚本用了初始化数据里被禁用的 user04 和被 e2e 禁用过的账号，属于脚本问题不是系统问题；脚本改为只用启用账号，并在每次压测前重建数据库 |
 
 ## 未采纳的 AI 建议汇总

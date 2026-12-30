@@ -34,4 +34,10 @@ public interface TicketService {
     void addNote(Long id, String content, SysUser me);
 
     Map<String, Object> classify(String text);
+
+    /**
+     * 业务规则：「已解决」超过 hours 小时用户仍未确认，系统自动关闭并写处理记录。
+     * 每张工单单独一个事务，一张失败不影响其他；返回本次关闭的数量。
+     */
+    int autoCloseResolved(int hours);
 }

@@ -278,6 +278,32 @@ public class TicketServiceImpl implements TicketService {
         addRecord(id, me.getId(), me.getNickname(), "PROCESS", content);
     }
 
+    /** 系统自动关闭时写入处理记录的说明，%d 为小时数 */
+    static final String AUTO_CLOSE_TEXT = "已解决超过 %d 小时用户未确认，系统自动关闭";
+
+    @Override
+    public int autoCloseResolved(int hours) {
+        if (hours <= 0) return 0;
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime cutoff = now.minusHours(hours);
+        int closed = 0;
+        for (Long id : ticketDao.listResolvedIdsBefore(cutoff)) {
+            try {
+                tx.begin();
+                // 条件更新：期间用户已关闭或退回处理中的工单影响 0 行，不写记录
+                if (ticketDao.closeIfResolvedBefore(id, cutoff, now) == 1) {
+                    addRecord(id, null, "系统", "CLOSE", String.format(AUTO_CLOSE_TEXT, hours));
+                    closed++;
+                }
+                tx.commit();
+            } catch (Exception e) {
+                // 记录写入失败时状态也一起回滚，保证「已关闭」一定有对应的处理记录
+                tx.rollback();
+            }
+        }
+        return closed;
+    }
+
     /** AI 分类 + 摘要：有大模型用大模型，否则关键词规则 */
     @Override
     public Map<String, Object> classify(String text) {
