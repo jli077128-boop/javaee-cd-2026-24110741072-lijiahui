@@ -56,6 +56,8 @@ final class FakeDaos {
         final Map<Long, Ticket> rows = new LinkedHashMap<>();
         boolean failNextInsert;
         int updates;
+        /** 模拟「查出待关闭列表之后、条件更新之前」有人改了这张工单 */
+        java.util.function.Consumer<Long> beforeConditionalClose;
         private long seq;
 
         @Override
@@ -118,6 +120,7 @@ final class FakeDaos {
 
         @Override
         public int closeIfResolvedBefore(Long id, java.time.LocalDateTime cutoff, java.time.LocalDateTime now) {
+            if (beforeConditionalClose != null) beforeConditionalClose.accept(id);
             Ticket t = rows.get(id);
             if (t == null || !"RESOLVED".equals(t.getStatus()) || t.getUpdateTime() == null || !t.getUpdateTime().isBefore(cutoff)) return 0;
             t.setStatus("CLOSED");
