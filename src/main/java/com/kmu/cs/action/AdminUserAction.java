@@ -31,8 +31,8 @@ public class AdminUserAction extends BaseAction {
 
     @Override
     public String execute() {
-        var all = ServiceFactory.USER.list(null, null);
-        users = ServiceFactory.USER.list(blank(role) ? null : role, blank(q) ? null : q);
+        var all = ServiceFactory.user().list(null, null);
+        users = ServiceFactory.user().list(blank(role) ? null : role, blank(q) ? null : q);
         total = all.size();
         userCount = all.stream().filter(u -> "USER".equals(u.getRole())).count();
         agentCount = all.stream().filter(u -> "AGENT".equals(u.getRole())).count();
@@ -42,21 +42,21 @@ public class AdminUserAction extends BaseAction {
 
     public String add() {
         return run(() -> {
-            ServiceFactory.USER.add(trim(username), trim(nickname), trim(role), trim(phone), trim(email));
+            ServiceFactory.user().add(trim(username), trim(nickname), trim(role), trim(phone), trim(email));
             return "已添加账号，初始密码 123456";
         });
     }
 
     public String toggle() {
         return run(() -> {
-            ServiceFactory.USER.toggleStatus(id, me().getId());
+            ServiceFactory.user().toggleStatus(id, me().getId());
             return "账号状态已更新";
         });
     }
 
     public String reset() {
         return run(() -> {
-            ServiceFactory.USER.resetPassword(id);
+            ServiceFactory.user().resetPassword(id);
             return "密码已重置为 123456";
         });
     }

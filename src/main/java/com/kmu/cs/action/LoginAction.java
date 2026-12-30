@@ -31,7 +31,7 @@ public class LoginAction extends BaseAction {
             return INPUT;
         }
         try {
-            SysUser u = ServiceFactory.USER.login(trim(username), password);
+            SysUser u = ServiceFactory.user().login(trim(username), password);
             // 防止会话固定攻击：登录成功后让旧 session 失效，再放入登录用户（SessionMap 会新建 session）
             if (session instanceof SessionMap) ((SessionMap) session).invalidate();
             u.setPassword(null);

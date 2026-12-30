@@ -41,10 +41,10 @@ public class AdminTicketAction extends BaseAction implements Preparable {
 
     @Override
     public void prepare() {
-        all = ServiceFactory.TICKET.all(null, null);
+        all = ServiceFactory.ticket().all(null, null);
         counts = new LinkedHashMap<>();
         for (String k : Dict.TICKET_STATUS.keySet()) counts.put(k, all.stream().filter(t -> k.equals(t.getStatus())).count());
-        agents = ServiceFactory.USER.list("AGENT", null);
+        agents = ServiceFactory.user().list("AGENT", null);
     }
 
     /** 只在 execute 时做日期先后校验（validate + 方法名） */
@@ -58,7 +58,7 @@ public class AdminTicketAction extends BaseAction implements Preparable {
     public String execute() {
         LocalDateTime from = startDate == null ? null : toLdt(startDate);
         LocalDateTime to = endDate == null ? null : toLdt(endDate).plusDays(1); // 结束日期当天也包含在内
-        tickets = ServiceFactory.TICKET.all(blank(status) ? null : status, blank(q) ? null : q).stream()
+        tickets = ServiceFactory.ticket().all(blank(status) ? null : status, blank(q) ? null : q).stream()
                 .filter(t -> from == null || (t.getCreateTime() != null && !t.getCreateTime().isBefore(from)))
                 .filter(t -> to == null || (t.getCreateTime() != null && t.getCreateTime().isBefore(to)))
                 .collect(Collectors.toList());
@@ -67,7 +67,7 @@ public class AdminTicketAction extends BaseAction implements Preparable {
 
     public String assign() {
         try {
-            ServiceFactory.TICKET.assign(id, agentId, me());
+            ServiceFactory.ticket().assign(id, agentId, me());
             flash("分配成功");
         } catch (BizException e) {
             flashError(e.getMessage());

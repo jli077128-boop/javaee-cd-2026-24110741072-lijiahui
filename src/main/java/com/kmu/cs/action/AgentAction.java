@@ -27,15 +27,15 @@ public class AgentAction extends BaseAction {
 
     @Override
     public String execute() {
-        var mine = ServiceFactory.TICKET.assigned(me().getId(), null);
+        var mine = ServiceFactory.ticket().assigned(me().getId(), null);
         myProcessing = mine.stream().filter(t -> "PROCESSING".equals(t.getStatus())).count();
         myResolved = mine.stream().filter(t -> "RESOLVED".equals(t.getStatus()) || "CLOSED".equals(t.getStatus())).count();
         return SUCCESS;
     }
 
     public String tickets() {
-        List<Ticket> mine = ServiceFactory.TICKET.assigned(me().getId(), null);
-        List<Ticket> unassigned = ServiceFactory.TICKET.all("PENDING", null).stream().filter(t -> t.getAssigneeId() == null).collect(Collectors.toList());
+        List<Ticket> mine = ServiceFactory.ticket().assigned(me().getId(), null);
+        List<Ticket> unassigned = ServiceFactory.ticket().all("PENDING", null).stream().filter(t -> t.getAssigneeId() == null).collect(Collectors.toList());
         counts = new LinkedHashMap<>();
         for (String k : Dict.TICKET_STATUS.keySet()) counts.put(k, mine.stream().filter(t -> k.equals(t.getStatus())).count());
         total = mine.size();

@@ -1,5 +1,6 @@
 package com.kmu.cs.service.impl;
 
+import com.kmu.cs.service.ServiceFactory;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonParser;
 import com.kmu.cs.dao.ChatMessageDao;
@@ -15,7 +16,6 @@ import com.kmu.cs.entity.ChatSession;
 import com.kmu.cs.entity.SysUser;
 import com.kmu.cs.entity.Ticket;
 import com.kmu.cs.service.AgentService;
-import com.kmu.cs.service.ChatService;
 import com.kmu.cs.util.BizException;
 import com.kmu.cs.util.LlmClient;
 import com.kmu.cs.util.Rules;
@@ -34,7 +34,6 @@ public class AgentServiceImpl implements AgentService {
     private final ChatMessageDao messageDao = new ChatMessageDaoImpl();
     private final UserDao userDao = new UserDaoImpl();
     private final TicketDao ticketDao = new TicketDaoImpl();
-    private final ChatService chatService = new ChatServiceImpl();
 
     @Override
     public List<Map<String, Object>> queue(Long agentId) {
@@ -74,7 +73,7 @@ public class AgentServiceImpl implements AgentService {
         s.setAgentId(agentId);
         s.setStatus("ACTIVE");
         sessionDao.update(s);
-        ChatMessage hello = chatService.saveMsg(sessionId, "AGENT", agentId, "您好，我是" + agent.getNickname() + "，很高兴为您服务，请问有什么可以帮您？");
+        ChatMessage hello = ServiceFactory.chat().saveMsg(sessionId, "AGENT", agentId, "您好，我是" + agent.getNickname() + "，很高兴为您服务，请问有什么可以帮您？");
         ChatHub.sendTo(s.getUserId(), Map.of("type", "accepted", "sessionId", sessionId, "agentName", agent.getNickname()));
         ChatHub.sendTo(s.getUserId(), ChatHub.msgEvent(hello));
         ChatHub.broadcastToAgents(Map.of("type", "queue"));
@@ -86,7 +85,7 @@ public class AgentServiceImpl implements AgentService {
         ChatSession s = sessionDao.findById(sessionId);
         if (s == null || !agentId.equals(s.getAgentId())) throw new BizException("请先接入该会话");
         if ("ENDED".equals(s.getStatus())) throw new BizException("会话已结束");
-        ChatMessage m = chatService.saveMsg(sessionId, "AGENT", agentId, content.trim());
+        ChatMessage m = ServiceFactory.chat().saveMsg(sessionId, "AGENT", agentId, content.trim());
         Map<String, Object> e = ChatHub.msgEvent(m);
         ChatHub.sendTo(s.getUserId(), e);
         return e;
