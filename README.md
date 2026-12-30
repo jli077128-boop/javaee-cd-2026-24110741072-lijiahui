@@ -431,8 +431,9 @@ set CS_LLM_MODEL=deepseek-chat
 # Linux（/opt/tomcat/bin/setenv.sh）
 export CS_LLM_BASE_URL=https://api.deepseek.com/v1 CS_LLM_API_KEY=sk-你的key CS_LLM_MODEL=deepseek-chat
 ```
+可选：`CS_LLM_TIMEOUT_SECONDS`（超时，默认 10 秒）、`CS_LLM_MAX_CONCURRENT`（同时调用上限，默认 20，超出的提问直接用知识库回答，避免外部接口慢时拖垮整个系统）。
 也可以直接填 `src/main/resources/llm.properties` 的 `llm.base-url` / `llm.api-key` / `llm.model`，但**不要把填了 key 的文件提交**。
-都不配置时用知识库关键词匹配回答，离线也能完整演示；配置了但调用失败（超时 30 秒、key 错误）也会自动退回知识库答案。
+都不配置时用知识库关键词匹配回答，离线也能完整演示；配置了但调用失败（超时、key 错误、同时调用数已满）也会自动退回知识库答案。
 
 ---
 

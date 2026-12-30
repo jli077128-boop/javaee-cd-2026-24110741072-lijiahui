@@ -273,7 +273,7 @@ set "CATALINA_HOME=D:\apache-tomcat-9.0.123"
 
 ### 9.10 公网部署时限制 health.jsp
 
-`health.jsp` 不需要登录，会返回 Tomcat/JDK/MySQL 版本、数据库地址和连接失败时的错误信息，适合部署时自检，但不应对公网开放。上线到公网后任选一种做法：
+`health.jsp` 不需要登录。2026-12-30 起，只有在服务器本机直连访问（`curl http://127.0.0.1:8080/cs/health.jsp`）才返回 Tomcat/JDK/MySQL 版本、数据库地址和连接失败时的错误信息；从其他机器访问、或经反向代理转发（带 `X-Forwarded-For`）时只返回 `{"status":"UP"}` 或 `DOWN`。如果还想让外网完全访问不到，可以再任选一种做法：
 
 - 前面有 Nginx 反向代理时，只允许本机访问：
 
