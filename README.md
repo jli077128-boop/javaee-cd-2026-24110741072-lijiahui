@@ -391,7 +391,7 @@ cs-jsp/
 │   ├── xwork-conversion.properties / struts-conversion.properties   全局类型转换器注册
 │   ├── messages.properties                   校验 / 类型转换错误提示（\uXXXX 转义，中文写在注释里）
 │   ├── dbcpconfig.properties                 DBCP 连接池
-│   ├── llm.properties                        大模型（可选）
+│   ├── llm.properties                        大模型（可选，推荐改用环境变量 CS_LLM_*）
 │   └── simplelogger.properties               日志级别
 ├── src/main/webapp/                          ← 对应 MyEclipse 的 WebRoot
 │   ├── index.jsp                             欢迎页（按角色跳转到 *.action）
@@ -421,13 +421,19 @@ cs-jsp/
 
 ## 六、可选：接入大模型
 
-编辑 `src/main/resources/llm.properties`（任意 OpenAI 兼容接口）：
-```properties
-llm.base-url=https://api.deepseek.com/v1
-llm.api-key=sk-你的key
-llm.model=deepseek-chat
+推荐用环境变量配置（任意 OpenAI 兼容接口，优先于 `llm.properties`，key 不会进入仓库）：
+```bat
+:: Windows（Tomcat 的 bin\setenv.bat 或系统环境变量）
+set CS_LLM_BASE_URL=https://api.deepseek.com/v1
+set CS_LLM_API_KEY=sk-你的key
+set CS_LLM_MODEL=deepseek-chat
 ```
-留空时用知识库关键词匹配回答，离线也能完整演示。
+```bash
+# Linux（/opt/tomcat/bin/setenv.sh）
+export CS_LLM_BASE_URL=https://api.deepseek.com/v1 CS_LLM_API_KEY=sk-你的key CS_LLM_MODEL=deepseek-chat
+```
+也可以直接填 `src/main/resources/llm.properties` 的 `llm.base-url` / `llm.api-key` / `llm.model`，但**不要把填了 key 的文件提交**。
+都不配置时用知识库关键词匹配回答，离线也能完整演示；配置了但调用失败（超时 30 秒、key 错误）也会自动退回知识库答案。
 
 ---
 
