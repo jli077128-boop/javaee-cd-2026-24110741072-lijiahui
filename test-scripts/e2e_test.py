@@ -176,6 +176,10 @@ hsid = d["data"]["sessionId"]
 d = api(user, "/api/chat/human.action", {"sessionId": hsid})
 check("用户转人工 → 排队", d.get("code") == 200 and d["data"]["status"] == "QUEUE" and d["data"]["position"] >= 1, d)
 check("客服 WebSocket 收到队列变化推送", wsa.wait(lambda e: e.get("type") == "queue"), wsa.events)
+pos1 = d["data"]["position"]
+pq = api(user, f"/api/chat/poll.action?sessionId={hsid}&afterId=0")
+check("UC04 排队人数：poll 返回 position，与转人工时一致", pq.get("code") == 200 and pq["data"].get("position") == pos1, pq.get("data", {}).get("position"))
+check("UC04 排队人数：转人工提示语含『当前排在第 N 位』", any(("排在第 **" + str(pos1) + "** 位") in m.get("content", "") for m in pq["data"]["messages"]), "")
 d = api(agent, "/api/agent/accept.action", {"sessionId": hsid})
 check("客服接入", d.get("code") == 200, d)
 check("用户 WebSocket 收到『客服已接入』", wsu.wait(lambda e: e.get("type") == "accepted" and e.get("sessionId") == hsid), wsu.events)
