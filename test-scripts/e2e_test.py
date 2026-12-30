@@ -477,6 +477,74 @@ check("全文检索：空格分隔的多个词按“同时包含”匹配", r.st
 r = user.get(BASE + "/user/kb.action", params={"q": "退"})
 check("全文检索：单个字退回 LIKE 仍能搜到", "怎么申请退款" in r.text, "")
 
+# ---------------- 异常分支专项（TC-EX，#15：业务规则的拒绝路径） ----------------
+user, _ = login("user01"); user2, _ = login("user02"); agent, _ = login("agent01"); agent2, _ = login("agent02"); admin, _ = login("admin")
+BIG = 999999
+
+
+def ex(name, sess, path, data, msg):
+    """页面操作（PRG）：提交后跟随重定向，错误提示通过 flashError 显示在下一页"""
+    r = sess.post(BASE + path, data=data)
+    check("异常：" + name, msg in r.text and not bad_page(r.text), r.text[:150] if bad_page(r.text) else msg)
+
+
+def exj(name, d, msg):
+    check("异常：" + name, d.get("code") != 200 and msg in str(d.get("msg")), d)
+
+
+r = user.post(BASE + "/user/ticketSave.action", data={"title": "异常分支专项：发票抬头开错了", "content": "需要重开"}, allow_redirects=False)
+xid = re.search(r"id=(\d+)", r.headers.get("Location", ""))
+xid = xid.group(1) if xid else "0"
+ex("分配给已禁用的客服", admin, "/admin/ticketAssign.action", {"id": xid, "agentId": 4}, "该客服账号已被禁用，不能分配")
+ex("分配给普通用户账号", admin, "/admin/ticketAssign.action", {"id": xid, "agentId": 5}, "工单或客服不存在")
+ex("分配不存在的工单", admin, "/admin/ticketAssign.action", {"id": BIG, "agentId": 2}, "工单或客服不存在")
+ex("用户在待处理时确认关闭", user, "/ticket/update.action", {"id": xid, "op": "status", "status": "CLOSED"}, "客服标记「已解决」后才能确认关闭")
+ex("用户添加处理记录", user, "/ticket/update.action", {"id": xid, "op": "note", "remark": "x"}, "无权操作")
+ex("客服分配工单", agent, "/ticket/update.action", {"id": xid, "op": "assign", "agentId": 2}, "只有管理员可以分配工单")
+ex("未知操作", agent, "/ticket/update.action", {"id": xid, "op": "hack"}, "未知操作")
+ex("备注为空", agent, "/ticket/update.action", {"id": xid, "op": "note", "remark": "  "}, "备注不能为空")
+ex("备注 256 字", agent, "/ticket/update.action", {"id": xid, "op": "note", "remark": "注" * 256}, "备注不能超过 255 个字")
+ex("给不存在的工单加备注", agent, f"/ticket/update.action", {"id": BIG, "op": "note", "remark": "x"}, "工单不存在")
+ex("变更不存在的工单", agent, "/ticket/update.action", {"id": BIG, "op": "status", "status": "PROCESSING"}, "工单不存在")
+ex("处理说明 256 字", agent, "/ticket/update.action", {"id": xid, "op": "status", "status": "PROCESSING", "remark": "说" * 256}, "处理说明不能超过 255 个字")
+ex("管理员分配给 agent01", admin, "/admin/ticketAssign.action", {"id": xid, "agentId": 2}, "分配成功")
+ex("其他客服处理已分配的工单", agent2, "/ticket/update.action", {"id": xid, "op": "status", "status": "RESOLVED", "remark": "抢单"}, "该工单已分配给其他客服，无权操作")
+agent.post(BASE + "/ticket/update.action", data={"id": xid, "op": "status", "status": "RESOLVED", "remark": "已重开发票"})
+user.post(BASE + "/ticket/update.action", data={"id": xid, "op": "status", "status": "CLOSED"})
+ex("已关闭的工单重新分配", admin, "/admin/ticketAssign.action", {"id": xid, "agentId": 3}, "已关闭的工单不能重新分配")
+ex("已关闭的工单再变更状态", agent, "/ticket/update.action", {"id": xid, "op": "status", "status": "PROCESSING"}, "工单已关闭，不能再变更状态")
+
+exj("提问为空", api(user, "/api/chat/ask.action", {"question": "   "}), "问题不能为空")
+d = api(user, "/api/chat/ask.action", {"question": "退款" + "很" * 600})
+check("异常：超长提问截断到 500 字后仍正常回答", d.get("code") == 200 and len(d["data"]["title"]) == 20, d.get("msg"))
+own = d["data"]["sessionId"] if d.get("code") == 200 else 0
+exj("用别人的 sessionId 提问（越权）", api(user2, "/api/chat/ask.action", {"question": "怎么申请退款", "sessionId": own}), "会话不存在")
+exj("轮询别人的会话", api(user2, f"/api/chat/poll.action?sessionId={own}&afterId=0"), "无权查看")
+exj("结束别人的会话", api(user2, "/api/chat/end.action", {"sessionId": own}), "无权操作")
+exj("结束不存在的会话", api(user, "/api/chat/end.action", {"sessionId": BIG}), "会话不存在")
+for v in ["0", "6"]:
+    exj(f"评分 {v} 星", api(user, "/api/chat/rate.action", {"sessionId": own, "rating": v}), "评分为 1-5 星")
+exj("评价别人的会话", api(user2, "/api/chat/rate.action", {"sessionId": own, "rating": 5}), "会话不存在")
+exj("客服给未接入的会话发消息", api(agent, "/api/agent/send.action", {"sessionId": own, "content": "你好"}), "请先接入该会话")
+exj("客服发空消息", api(agent, "/api/agent/send.action", {"sessionId": own, "content": " "}), "消息不能为空")
+exj("客服接入不存在的会话", api(agent, "/api/agent/accept.action", {"sessionId": BIG}), "会话不存在")
+exj("客服查看不存在的客户", api(agent, f"/api/agent/customer.action?userId={BIG}"), "用户不存在")
+exj("客服结束不是自己接待的会话", api(agent, "/api/agent/end.action", {"sessionId": own}), "这不是您接待的会话")
+
+ex("新增账号名过短", admin, "/admin/user_add.action", {"username": "ab", "role": "AGENT"}, "账号需为 3-20 位")
+ex("新增账号角色非法", admin, "/admin/user_add.action", {"username": "boss01", "role": "BOSS"}, "角色不正确")
+ex("新增账号重复", admin, "/admin/user_add.action", {"username": "user01", "role": "USER"}, "账号已存在")
+ex("禁用自己", admin, "/admin/user_toggle.action", {"id": 1}, "不能禁用自己")
+ex("禁用不存在的账号", admin, "/admin/user_toggle.action", {"id": BIG}, "用户不存在")
+ex("重置不存在账号的密码", admin, "/admin/user_reset.action", {"id": BIG}, "用户不存在")
+ex("问答未选分类", admin, "/admin/kb_articleSave.action", {"question": "q", "answer": "a"}, "请选择分类")
+ex("问答问题为空", admin, "/admin/kb_articleSave.action", {"categoryId": 1, "question": " ", "answer": "a"}, "问题不能为空")
+ex("问答答案为空", admin, "/admin/kb_articleSave.action", {"categoryId": 1, "question": "q", "answer": " "}, "答案不能为空")
+ex("问答问题 201 字", admin, "/admin/kb_articleSave.action", {"categoryId": 1, "question": "问" * 201, "answer": "a"}, "问题不能超过 200 个字")
+ex("问答关键词 201 字", admin, "/admin/kb_articleSave.action", {"categoryId": 1, "question": "q", "answer": "a", "keywords": "k" * 201}, "关键词不能超过 200 个字")
+ex("问答分类不存在", admin, "/admin/kb_articleSave.action", {"categoryId": BIG, "question": "q", "answer": "a"}, "分类不存在")
+ex("分类名称为空", admin, "/admin/kb_categorySave.action", {"name": " "}, "分类名称不能为空")
+
 passed = sum(1 for _, ok, _ in results if ok)
 print(f"\n==== {passed}/{len(results)} passed ====")
 for n, ok, info in results:
