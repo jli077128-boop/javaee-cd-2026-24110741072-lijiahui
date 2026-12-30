@@ -20,6 +20,8 @@
             <%-- 参数接收方式三：ModelDriven<Ticket>。字段名直接写 title / content / category / priority / sessionId，
                  Struts 把它们注入到 TicketCreateAction.getModel() 返回的 Ticket 对象（值栈栈顶），回显时也从模型读取 --%>
             <s:form action="ticketSave" namespace="/user" method="post" theme="simple" id="ticketForm">
+                <%-- 防重复提交令牌（struts.xml 中该 Action 配了 tokenSession 拦截器），输出两个隐藏域 --%>
+                <s:token/>
                 <s:if test="fromSession != null"><s:hidden name="sessionId" value="%{fromSession.id}"/></s:if>
                 <div class="field">
                     <label>问题标题 *</label>

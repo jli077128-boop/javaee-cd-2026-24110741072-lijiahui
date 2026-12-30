@@ -6,7 +6,7 @@
   智服 AI —— Struts 2（6.x，javax / Java EE 8）核心配置
   URL 规则：/命名空间/动作名.action，例如 /user/home.action、/admin/kb_articleSave.action、/api/chat/ask.action
   包结构：
-    cs-default（抽象）  公共：自定义拦截器（auth 登录角色、csrf 来源校验）+ 拦截器栈、全局结果、全局异常映射
+    cs-default（抽象）  公共：自定义拦截器（auth 登录角色、csrf 来源校验、formToken 防重复提交）+ 拦截器栈、全局结果、全局异常映射
     public   /          登录、注册、退出（不需要登录） publicStack（csrf + defaultStack）
     user     /user      普通用户页面        userStack  （csrf + auth role=USER  + defaultStack）
     ticket   /ticket    工单详情（三种角色） loginStack （csrf + auth role=ANY   + defaultStack）
@@ -37,6 +37,8 @@
             <interceptor name="auth" class="com.kmu.cs.interceptor.AuthInterceptor"/>
             <!-- CSRF：写操作校验 Origin / Referer 来源（规则见 OriginCheck），放在每个栈最前面 -->
             <interceptor name="csrf" class="com.kmu.cs.interceptor.CsrfInterceptor"/>
+            <!-- 防重复提交：Struts tokenSession 加中文提示（见 TokenSessionInterceptor），用在提交工单、注册两个表单 -->
+            <interceptor name="formToken" class="com.kmu.cs.interceptor.TokenSessionInterceptor"/>
             <!-- 不需要登录的页面（登录、注册）：只做 CSRF 校验 -->
             <interceptor-stack name="publicStack">
                 <interceptor-ref name="csrf"/>
@@ -106,8 +108,15 @@
         <action name="registerForm" class="com.kmu.cs.action.RegisterAction" method="input">
             <result name="input">/WEB-INF/jsp/register.jsp</result>
         </action>
+        <!-- 防重复提交：formToken（tokenSession，表单里 <s:token/>）。同一令牌再次提交时不再执行 Action，直接返回第一次的结果；
+             令牌缺失或过期返回 invalid.token。放在 defaultStack 之前（校验之前）：否则重复提交会先被校验拦下，
+             提示「该账号已被注册」，而不是返回第一次的结果。令牌只从请求参数里读，不依赖 params 拦截器 -->
         <action name="register" class="com.kmu.cs.action.RegisterAction">
+            <interceptor-ref name="csrf"/>
+            <interceptor-ref name="formToken"/>
+            <interceptor-ref name="defaultStack"/>
             <result name="input">/WEB-INF/jsp/register.jsp</result>
+            <result name="invalid.token">/WEB-INF/jsp/register.jsp</result>
             <result name="success" type="redirectAction">
                 <param name="actionName">login</param>
                 <param name="u">${user.username}</param>
@@ -137,8 +146,14 @@
         <action name="ticketNew" class="com.kmu.cs.action.TicketCreateAction" method="input">
             <result name="input">/WEB-INF/jsp/user/ticket-new.jsp</result>
         </action>
+        <!-- 防重复提交：连点两次「提交工单」或刷新重发只建一张工单（formToken 返回第一次的跳转结果） -->
         <action name="ticketSave" class="com.kmu.cs.action.TicketCreateAction">
+            <interceptor-ref name="csrf"/>
+            <interceptor-ref name="auth"><param name="role">USER</param></interceptor-ref>
+            <interceptor-ref name="formToken"/>
+            <interceptor-ref name="defaultStack"/>
             <result name="input">/WEB-INF/jsp/user/ticket-new.jsp</result>
+            <result name="invalid.token">/WEB-INF/jsp/user/ticket-new.jsp</result>
             <result name="success" type="redirectAction">
                 <param name="namespace">/ticket</param>
                 <param name="actionName">detail</param>
